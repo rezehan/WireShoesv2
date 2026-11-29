@@ -39,6 +39,13 @@ const user = computed(() => page.props.auth?.user);
                 </li>
 
                 <li>
+                    <Link :href="route('profile.edit')" class="transition hover:text-red-700"
+                        :class="{ 'text-red-700': route().current('profile.*') }">
+                        Profil
+                    </Link>
+                </li>
+
+                <li>
                     <Link :href="route('logout')" method="post" as="button"
                         class="rounded-lg bg-red-700 px-2.5 py-2 text-white transition hover:bg-red-800 focus-visible:ring-4 focus-visible:ring-red-300 sm:px-6 sm:py-2.5">
                         Keluar

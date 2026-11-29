@@ -8,7 +8,7 @@ Aplikasi menggunakan **Laravel 13**, **Inertia.js 2**, **Vue 3**, **Tailwind CSS
 
 | Role | Fitur |
 | --- | --- |
-| **Pelanggan** | Pesan layanan secara online, lihat estimasi dan harga final, pantau status pesanan, dan cek jadwal pengambilan atau pengantaran di **Pesanan Saya**. |
+| **Pelanggan** | Pesan layanan secara online, lihat estimasi dan harga final, pantau status pesanan dan pakai voucher kompensasi di **Pesanan Saya**, kelola profil, serta tanya **Asisten AI**. |
 | **Kasir** | Akses **Ringkasan** dan **Pesanan**. Buat pesanan toko, terima pesanan, tentukan estimasi dan harga final per item, tugaskan teknisi atau kurir, serta catat serah terima. |
 | **Admin** | Akses semua fitur kasir, kelola layanan, data pelanggan, voucher kompensasi, tim dan absensi, serta laporan operasional. |
 
@@ -18,7 +18,7 @@ Aplikasi menggunakan **Laravel 13**, **Inertia.js 2**, **Vue 3**, **Tailwind CSS
 2. Kasir membuka detail pesanan dan mengisi **Harga final**, estimasi selesai, serta metode serah terima **Ambil di toko** atau **Diantar kurir**. Pesanan berstatus **Diproses** setelah diterima.
 3. Saat pengerjaan selesai, kasir memperbarui status menjadi **Selesai**, lalu mencatat waktu pengambilan atau pengantaran. Pelanggan online dapat mengikuti pembaruan di **Pesanan Saya**.
 
-Tab **Hari Ini** dan **Riwayat Pesanan** memakai tanggal masuk dalam WITA. Riwayat dapat difilter berdasarkan rentang tanggal, nomor pesanan, dan sumber pesanan. Ringkasan menampilkan grafik pesanan 7 hari terakhir dari kanal Online dan Toko.
+Tab **Hari Ini** dan **Riwayat Pesanan** memakai tanggal masuk dalam WITA. Riwayat dapat difilter berdasarkan rentang tanggal, nomor pesanan, dan sumber pesanan. Ringkasan menampilkan grafik pesanan bulanan (dengan pemilih bulan dan filter kanal Online/Toko).
 
 ### Tarif awal layanan
 
@@ -28,11 +28,15 @@ Tab **Hari Ini** dan **Riwayat Pesanan** memakai tanggal masuk dalam WITA. Riway
 | Reparasi | Rp35.000 |
 | Cuci dan Reparasi | Rp50.000 |
 
-Tarif awal tampil saat pelanggan memilih layanan. Kasir menentukan harga final setiap item sesuai kondisi sepatu dan batas minimum layanan. Sistem menyimpan harga per item pada pesanan.
+Tarif awal tampil saat pelanggan memilih layanan, dan Admin dapat menambah atau menonaktifkan layanan di menu **Layanan**. Kasir menentukan harga final setiap item sesuai kondisi sepatu dan batas minimum layanan. Sistem menyimpan harga per item pada pesanan.
 
 ### Voucher kompensasi
 
-Pesanan yang selesai melewati estimasi masuk ke antrean **Perlu diterbitkan**. Admin menerbitkan voucher dengan nominal dan masa berlaku yang ditentukan saat penerbitan. Voucher yang berstatus **Terbit** dapat dipakai sekali pada pesanan lain milik pelanggan yang sama, setelah pengerjaan selesai dan sebelum serah terima. Total yang sudah dipotong tampil pada pesanan yang menggunakan voucher.
+Pesanan yang selesai terlambat minimal **60 menit** melewati estimasi masuk ke antrean **Perlu diterbitkan**. Admin menerbitkan voucher dengan nominal otomatis **Rp5.000 per jam keterlambatan** dan menentukan masa berlakunya. Voucher yang berstatus **Terbit** dapat dipakai sekali pada pesanan lain milik pelanggan yang sama setelah pengerjaan selesai dan sebelum serah terima (dengan total pesanan minimal sebesar nilai voucher), baik langsung oleh pelanggan di **Pesanan Saya** maupun dibantu Admin di dashboard.
+
+### Asisten AI
+
+Halaman publik dan pelanggan dilengkapi widget **Asisten AI** berbasis Google Gemini (`/chatbot`) untuk menjawab pertanyaan seputar layanan, tarif awal, kebijakan voucher kompensasi, serta status 5 pesanan terakhir pelanggan yang sedang login. Atur `GEMINI_API_KEY`, `GEMINI_MODEL`, dan `GEMINI_FALLBACK_MODEL` di `.env` untuk mengaktifkannya.
 
 ## Prasyarat
 
@@ -115,6 +119,8 @@ Untuk akun Laravel yang sudah ada dan ingin mempertahankan role-nya, jalankan pe
 | `/dashboard` | Dashboard admin dan kasir |
 
 ## Pengujian
+
+Suite pengujian memakai MySQL (`WireShoesv2_testing`) sesuai `phpunit.xml` (atau override ke SQLite `:memory:` jika ekstensi `pdo_sqlite` tersedia).
 
 ```bash
 php artisan test

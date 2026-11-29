@@ -74,6 +74,11 @@ class LinkFirebaseUser extends Command
             }
 
             $user ??= new User(['name' => $name ?? $record->displayName ?? $email, 'email' => $email]);
+
+            if ($name !== null) {
+                $user->name = trim($name);
+            }
+
             $user->firebase_uid = $record->uid;
             $user->role = $role ?? $user->role;
             $user->password = null;

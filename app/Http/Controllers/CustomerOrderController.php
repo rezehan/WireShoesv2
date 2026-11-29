@@ -5,7 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -41,13 +44,19 @@ class CustomerOrderController extends Controller
             $metode = $order->metodeSerahTerima();
             $subtotal = (float) $order->total_harga;
             $potongan = (int) ($order->potongan_voucher ?? 0);
+            $bisaPakaiVoucher = $order->status === Order::STATUS_SELESAI
+                && $order->diambil_pada === null
+                && $order->diantar_pada === null
+                && $potongan === 0;
 
             return [
+                'id' => $order->id,
                 'nomor' => $order->nomor_pesanan,
                 'layanan' => $items->pluck('service.nama')->filter()->join(', '),
                 'status' => $order->status,
                 'subtotal' => $subtotal,
                 'potongan_voucher' => $potongan,
+                'bisa_pakai_voucher' => $bisaPakaiVoucher,
                 'voucher' => $this->voucherDiterbitkan($order),
                 'total_harga' => max(0, $subtotal - $potongan),
                 'dipesan' => $this->waktu($order->tanggal_masuk),
@@ -60,11 +69,103 @@ class CustomerOrderController extends Controller
             ];
         });
 
+        $voucherAktif = DB::table('vouchers as v')
+            ->join('orders as o', 'o.id', '=', 'v.order_id')
+            ->join('customers as c', 'c.id', '=', 'o.customer_id')
+            ->where('c.user_id', $user->id)
+            ->whereNull('v.dipakai_pada')
+            ->where('v.berlaku_sampai', '>', now())
+            ->orderBy('v.berlaku_sampai')
+            ->get(['v.id', 'v.nilai', 'v.berlaku_sampai', 'o.nomor_pesanan'])
+            ->map(fn ($v) => [
+                'id' => $v->id,
+                'nomor_asal' => $v->nomor_pesanan,
+                'nilai' => (int) $v->nilai,
+                'berlaku_sampai' => $this->waktu($v->berlaku_sampai),
+            ])
+            ->values();
+
         return Inertia::render('PesananSaya', [
             'pesanan' => $orders->items(),
+            'voucherAktif' => $voucherAktif,
+            'pesan' => $request->session()->get('order_voucher_pesan'),
             'prev' => $orders->previousPageUrl(),
             'next' => $orders->nextPageUrl(),
         ]);
+    }
+
+    public function redeemVoucher(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user->isPelanggan(), 403);
+
+        $data = $request->validate([
+            'voucher_id' => ['required', 'integer', 'min:1'],
+            'order_id' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $nomorTujuan = DB::transaction(function () use ($data, $user): string {
+            $voucher = DB::table('vouchers as v')
+                ->join('orders as o', 'o.id', '=', 'v.order_id')
+                ->join('customers as c', 'c.id', '=', 'o.customer_id')
+                ->where('v.id', $data['voucher_id'])
+                ->where('c.user_id', $user->id)
+                ->select('v.*', 'o.customer_id', 'o.id as asal_order_id')
+                ->lockForUpdate()
+                ->first();
+
+            $masihBerlaku = $voucher !== null
+                && $voucher->dipakai_pada === null
+                && CarbonImmutable::parse($voucher->berlaku_sampai, config('app.timezone'))->greaterThan(now());
+
+            if (! $masihBerlaku) {
+                throw ValidationException::withMessages([
+                    'voucher_id' => 'Voucher tidak tersedia, sudah terpakai, atau kedaluwarsa.',
+                ]);
+            }
+
+            $tujuan = Order::query()
+                ->whereKey($data['order_id'])
+                ->where('customer_id', $voucher->customer_id)
+                ->whereKeyNot($voucher->asal_order_id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $tujuan || $tujuan->status !== Order::STATUS_SELESAI || $tujuan->diambil_pada !== null || $tujuan->diantar_pada !== null) {
+                throw ValidationException::withMessages([
+                    'order_id' => 'Voucher hanya bisa dipakai pada pesanan lain milik Anda yang sudah selesai dan belum diserahterimakan.',
+                ]);
+            }
+
+            if ((float) $tujuan->total_harga < $voucher->nilai) {
+                throw ValidationException::withMessages([
+                    'order_id' => 'Total pesanan lebih kecil dari nilai voucher.',
+                ]);
+            }
+
+            $sudahPakai = DB::table('vouchers')
+                ->where('dipakai_di_order_id', $tujuan->id)
+                ->lockForUpdate()
+                ->exists();
+
+            if ($sudahPakai) {
+                throw ValidationException::withMessages([
+                    'order_id' => 'Pesanan ini sudah memakai voucher.',
+                ]);
+            }
+
+            DB::table('vouchers')
+                ->where('id', $voucher->id)
+                ->update([
+                    'dipakai_di_order_id' => $tujuan->id,
+                    'dipakai_pada' => now(),
+                ]);
+
+            return $tujuan->nomor_pesanan;
+        }, attempts: 3);
+
+        return redirect()->route('orders.mine')
+            ->with('order_voucher_pesan', 'Voucher berhasil diterapkan pada pesanan #'.$nomorTujuan.'.');
     }
 
     private function voucherDiterbitkan(Order $order): ?array

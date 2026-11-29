@@ -21,9 +21,6 @@
         "@laravel/multiplex": "^0.4.1"
     },
     "dependencies": {
-        "apexcharts": "7.1.0",
-        "axios": "^1.21.1",
-        "firebase": "^13.4.0",
-        "vue3-apexcharts": "1.11.1"
+        "axios": "^1.21.1"
     }
 }

@@ -28,11 +28,13 @@ const props = defineProps({
     forms: { type: Array, default: () => [] },
     filters: { type: Array, default: () => [] },
     statistikPesanan: { type: Array, default: () => [] },
+    bulanStatistik: { type: String, default: '' },
+    pilihanBulan: { type: Object, default: () => ({}) },
 });
 
 const tables = computed(() => {
     const primaryTitle = {
-        ringkasan: 'Pesanan yang perlu ditangani',
+        ringkasan: 'Pesanan belum selesai',
         pelanggan: props.detail ? 'Riwayat pesanan' : 'Daftar pelanggan',
         tim: props.tab === 'absensi' ? 'Riwayat absensi' : 'Daftar pekerja',
     }[props.bagian] ?? (props.tabs?.[props.tab] || `Daftar ${props.judul.toLowerCase()}`);
@@ -65,7 +67,7 @@ const filterFields = computed(() => [
 const summary = computed(() => {
     if (props.bagian !== 'ringkasan' || !props.cards) return null;
 
-    const total = Number(props.cards['Perlu ditangani hari ini'] ?? 0);
+    const total = Number(props.cards['Pesanan belum selesai'] ?? 0);
     const late = Number(props.cards['Pesanan aktif lewat estimasi'] ?? 0);
 
     return { total, late, percent: total ? late / total : 0 };
@@ -86,9 +88,10 @@ function tabUrl(tab) {
 </script>
 
 <template>
-    <Head :title="judul" />
+    <div>
+        <Head :title="judul" />
 
-    <AdminLayout :menu="menu" :bagian="bagian">
+        <AdminLayout :menu="menu" :bagian="bagian">
         <div class="space-y-5">
             <h1 class="text-2xl font-semibold tracking-tight text-slate-950 sm:text-[28px]">
                 {{ judul }}
@@ -153,7 +156,7 @@ function tabUrl(tab) {
                     <div>
                         <h2 class="text-sm font-semibold">Lewat estimasi</h2>
                         <p class="mt-1 max-w-48 text-xs leading-5 text-slate-600">
-                            {{ summary.late }} dari {{ summary.total }} pesanan yang perlu ditangani hari ini
+                            {{ summary.late }} dari {{ summary.total }} pesanan belum selesai
                         </p>
                     </div>
 
@@ -169,6 +172,8 @@ function tabUrl(tab) {
             <StatisticsChart
                 v-if="bagian === 'ringkasan' && statistikPesanan.length"
                 :days="statistikPesanan"
+                :month="bulanStatistik"
+                :months="pilihanBulan"
             />
 
             <section v-if="detail" class="rounded-2xl border border-slate-200 bg-white p-5">
@@ -211,4 +216,5 @@ function tabUrl(tab) {
             </DashboardTable>
         </div>
     </AdminLayout>
+    </div>
 </template>

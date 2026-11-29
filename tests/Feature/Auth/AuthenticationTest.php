@@ -75,10 +75,11 @@ class AuthenticationTest extends TestCase
         $this->fakeFirebaseAdmin()->shouldReceive('getUserByEmail')->once()->with($user->email)
             ->andReturn($this->firebaseRecord('staff-1', $user->email, true));
 
-        $this->artisan('firebase:link-user', ['email' => $user->email])->assertSuccessful();
+        $this->artisan('firebase:link-user', ['email' => $user->email, '--name' => 'Nama Baru'])->assertSuccessful();
 
         $this->assertDatabaseHas('users', [
             'id' => $user->id,
+            'name' => 'Nama Baru',
             'firebase_uid' => 'staff-1',
             'password' => null,
             'role' => User::ROLE_ADMIN,

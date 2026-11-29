@@ -1,12 +1,16 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import NavLink from '@/Components/NavLink.vue';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 
 const showingNavigationDropdown = ref(false);
+const page = usePage();
+const user = computed(() => page.props.auth?.user);
+const isStaff = computed(() => ['admin', 'kasir'].includes(user.value?.role));
+const homeHref = computed(() => (isStaff.value ? route('dashboard') : '/'));
 </script>
 
 <template>
@@ -19,7 +23,7 @@ const showingNavigationDropdown = ref(false);
                         <div class="flex">
                             <!-- Logo -->
                             <div class="flex shrink-0 items-center">
-                                <Link :href="route('dashboard')">
+                                <Link :href="homeHref">
                                     <img
                                         src="../assets/WIRESHOES.png"
                                         alt="WIRESHOES"
@@ -31,11 +35,29 @@ const showingNavigationDropdown = ref(false);
                             <!-- Navigation Links -->
                             <div class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
                                 <NavLink
+                                    v-if="isStaff"
                                     :href="route('dashboard')"
                                     :active="route().current('dashboard')"
                                 >
                                     Dashboard
                                 </NavLink>
+                                <template v-else>
+                                    <NavLink href="/" :active="$page.url === '/'">
+                                        Beranda
+                                    </NavLink>
+                                    <NavLink
+                                        :href="route('services.index')"
+                                        :active="route().current('services.*')"
+                                    >
+                                        Layanan
+                                    </NavLink>
+                                    <NavLink
+                                        :href="route('orders.mine')"
+                                        :active="route().current('orders.mine')"
+                                    >
+                                        Pesanan Saya
+                                    </NavLink>
+                                </template>
                             </div>
                         </div>
 
@@ -126,11 +148,29 @@ const showingNavigationDropdown = ref(false);
                 >
                     <div class="space-y-1 pb-3 pt-2">
                         <ResponsiveNavLink
+                            v-if="isStaff"
                             :href="route('dashboard')"
                             :active="route().current('dashboard')"
                         >
                             Dashboard
                         </ResponsiveNavLink>
+                        <template v-else>
+                            <ResponsiveNavLink href="/" :active="$page.url === '/'">
+                                Beranda
+                            </ResponsiveNavLink>
+                            <ResponsiveNavLink
+                                :href="route('services.index')"
+                                :active="route().current('services.*')"
+                            >
+                                Layanan
+                            </ResponsiveNavLink>
+                            <ResponsiveNavLink
+                                :href="route('orders.mine')"
+                                :active="route().current('orders.mine')"
+                            >
+                                Pesanan Saya
+                            </ResponsiveNavLink>
+                        </template>
                     </div>
 
                     <!-- Responsive Settings Options -->

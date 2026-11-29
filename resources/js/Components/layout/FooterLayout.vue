@@ -35,14 +35,15 @@ const page = usePage();
                         </ul>
                     </div>
 
-                    <!-- Kontak -->
+                    <!-- Kontak & Layanan -->
                     <div class="col-span-2 md:col-span-1">
-                        <h5 class="font-poppins font-bold text-red-900 mb-4">Kontak</h5>
+                        <h5 class="font-poppins font-bold text-red-900 mb-4">Layanan &amp; Kontak</h5>
                         <ul class="space-y-3 text-slate-500">
-                            <li><a href="mailto:email@wireshoes.com"
-                                    class="transition hover:text-red-700">email@wireshoes.com</a></li>
-                            <li><a href="#" class="transition hover:text-red-700">Instagram</a></li>
-                            <li><a href="#" class="transition hover:text-red-700">WhatsApp</a></li>
+                            <li><a href="mailto:halo@wireshoes.id"
+                                    class="transition hover:text-red-700">halo@wireshoes.id</a></li>
+                            <li>Buka setiap hari, 09.00–20.00 WITA</li>
+                            <li><Link :href="page.props.auth.user ? (page.props.auth.user.role === 'pelanggan' ? route('services.index') : route('dashboard')) : route('register')"
+                                    class="transition hover:text-red-700">Pesan Layanan Online</Link></li>
                         </ul>
                     </div>
                 </div>

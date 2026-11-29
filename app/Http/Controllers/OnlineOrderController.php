@@ -24,17 +24,34 @@ class OnlineOrderController extends Controller
         $user = $request->user();
         abort_unless($user->isPelanggan(), 403);
 
-        $hargaTersimpan = Service::query()
-            ->whereIn('nama', array_column(self::LAYANAN, 'nama'))
-            ->pluck('harga', 'nama');
+        if (Service::query()->exists()) {
+            $services = Service::aktif()
+                ->orderBy('nama')
+                ->get()
+                ->map(fn (Service $service): array => [
+                    'id' => $service->id,
+                    'key' => null,
+                    'nama' => $service->nama,
+                    'harga' => $service->hargaMinimum(),
+                    'estimasi_hari' => $service->estimasi_hari,
+                    'deskripsi' => $service->deskripsi,
+                ])
+                ->values();
+        } else {
+            $services = collect(self::LAYANAN)
+                ->map(fn (array $pilihan, string $key): array => [
+                    'id' => null,
+                    'key' => $key,
+                    'nama' => $pilihan['nama'],
+                    'harga' => (float) $pilihan['harga'],
+                    'estimasi_hari' => $pilihan['estimasi_hari'],
+                    'deskripsi' => null,
+                ])
+                ->values();
+        }
 
         return Inertia::render('LayananView', [
-            'hargaLayanan' => collect(self::LAYANAN)->map(
-                fn (array $pilihan) => max(
-                    (float) $hargaTersimpan->get($pilihan['nama'], 0),
-                    $pilihan['harga'],
-                ),
-            ),
+            'services' => $services,
             'customer' => [
                 'name' => Str::limit($user->name, 100, ''),
                 'address' => $user->alamat,
@@ -76,13 +93,7 @@ class OnlineOrderController extends Controller
                 ]);
             }
 
-            $statusId = WorkStatus::urut()->orderBy('id')->value('id');
-
-            if ($statusId === null) {
-                throw ValidationException::withMessages([
-                    'service_id' => 'Pemesanan belum dibuka. Hubungi WireShoes.',
-                ]);
-            }
+            $statusId = WorkStatus::firstOrCreate(['nama' => 'Dipesan'], ['urutan' => 1])->id;
 
             $customer = $user->ensureCustomer();
 

@@ -1,7 +1,7 @@
 <template>
     <section id="how-it-works" class="relative w-full h-1/2 overflow-hidden">
         <!-- Background (ganti nama file sesuai punyamu) -->
-        <img src="../../assets/how-section.png" alt="" class="absolute inset-0 w-full h-full object-cover">
+        <img src="../../assets/how-section.webp" alt="" class="absolute inset-0 w-full h-full object-cover">
 
         <!-- Overlay supaya teks tetap terbaca -->
         <div class="absolute inset-0 bg-gradient-to-br from-red-700/80 to-red-900/90"></div>

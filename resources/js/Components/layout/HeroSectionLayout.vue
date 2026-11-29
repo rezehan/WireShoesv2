@@ -16,18 +16,16 @@ const actionRoute = computed(() => {
         
         <!-- Bagian Teks & Tombol -->
         <div class="hero-content w-full sm:w-4/5 lg:w-[35%] text-center lg:text-left">
-            <h3
+            <h1
                 class="font-poppins text-transparent bg-clip-text bg-gradient-to-r from-red-700 to-red-900 mb-5 text-3xl sm:text-4xl lg:text-5xl font-extrabold leading-tight">
                 Make Your
                 Shoes <br>
                 Look Brand New
-            </h3>
+            </h1>
             <p class="text-slate-500 text-base sm:text-lg mb-8 leading-relaxed">
-                Melalui <span class="font-anton text-slate-700">WIRESHOES</span>, mari bersama mengeksplorasi cerita,
-                emosi, dan
-                refleksi yang muncul
-                dalam interaksi
-                manusia dengan teknologi.
+                Bersama <span class="font-anton text-slate-700">WIRESHOES</span>, rawat dan perbaiki sepatu kesayanganmu
+                secara profesional—pesan layanan dengan mudah, pantau progres pengerjaan, hingga serah terima tepat
+                waktu.
             </p>
             <div class="flex flex-col sm:flex-row justify-center lg:justify-start gap-4">
                 <Link :href="route(actionRoute)"

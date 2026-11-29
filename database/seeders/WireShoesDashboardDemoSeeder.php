@@ -23,15 +23,13 @@ class WireShoesDashboardDemoSeeder extends Seeder
                 'alamat' => 'Alamat contoh WireShoes',
             ]);
 
-            $layanan = collect([
-                ['Cuci', 25000, 3],
-                ['Reparasi', 40000, 5],
-                ['Cuci dan Reparasi', 65000, 7],
-            ])->map(fn (array $data) => Service::firstOrCreate(['nama' => $data[0]], [
-                'harga' => $data[1],
-                'estimasi_hari' => $data[2],
-                'aktif' => true,
-            ]));
+            $layanan = collect(Service::LAYANAN_BAWAAN)
+                ->values()
+                ->map(fn (array $data) => Service::firstOrCreate(['nama' => $data['nama']], [
+                    'harga' => $data['harga'],
+                    'estimasi_hari' => $data['estimasi_hari'],
+                    'aktif' => true,
+                ]));
 
             $status = collect(['dipesan' => 1, 'diproses' => 2, 'selesai' => 3])
                 ->map(fn (int $urutan, string $nama) => WorkStatus::firstOrCreate(

@@ -68,6 +68,11 @@ class Order extends Model
         'diterima_oleh',
         'diambil_pada',
         'diambil_oleh',
+        'teknisi_id',
+        'kurir_id',
+        'estimasi_antar',
+        'diantar_pada',
+        'metode_serah_terima',
     ];
 
     protected function casts(): array
@@ -77,6 +82,8 @@ class Order extends Model
             'tanggal_masuk' => 'datetime',
             'diterima_pada' => 'datetime',
             'diambil_pada' => 'datetime',
+            'estimasi_antar' => 'datetime',
+            'diantar_pada' => 'datetime',
         ];
     }
 

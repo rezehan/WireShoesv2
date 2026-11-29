@@ -27,7 +27,7 @@ defineProps({
             class="hidden lg:flex flex-col justify-between sticky top-0 h-screen overflow-hidden p-14"
         >
             <img
-                src="../assets/how-section.png"
+                src="../assets/how-section.webp"
                 alt=""
                 aria-hidden="true"
                 class="absolute inset-0 w-full h-full object-cover pointer-events-none"

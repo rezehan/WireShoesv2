@@ -42,7 +42,7 @@ const closeModal = () => {
     <section class="space-y-6">
         <header>
             <h2 class="text-lg font-medium text-gray-900">
-                Delete Account
+                Hapus Akun
             </h2>
 
             <p class="mt-1 text-sm text-gray-600">
@@ -50,14 +50,14 @@ const closeModal = () => {
             </p>
         </header>
 
-        <DangerButton @click="confirmUserDeletion">Delete Account</DangerButton>
+        <DangerButton @click="confirmUserDeletion">Hapus Akun</DangerButton>
 
         <Modal :show="confirmingUserDeletion" @close="closeModal">
             <div class="p-6">
                 <h2
                     class="text-lg font-medium text-gray-900"
                 >
-                    Are you sure you want to delete your account?
+                    Yakin ingin menghapus akun Anda?
                 </h2>
 
                 <p class="mt-1 text-sm text-gray-600">
@@ -66,13 +66,13 @@ const closeModal = () => {
 
                 <div class="mt-6">
                     <InputLabel
-                        for="password"
+                        for="delete_account_password"
                         value="Password"
                         class="sr-only"
                     />
 
                     <TextInput
-                        id="password"
+                        id="delete_account_password"
                         ref="passwordInput"
                         v-model="form.current_password"
                         type="password"
@@ -86,7 +86,7 @@ const closeModal = () => {
 
                 <div class="mt-6 flex justify-end">
                     <SecondaryButton @click="closeModal">
-                        Cancel
+                        Batal
                     </SecondaryButton>
 
                     <DangerButton
@@ -95,7 +95,7 @@ const closeModal = () => {
                         :disabled="form.processing"
                         @click="deleteUser"
                     >
-                        Delete Account
+                        Hapus Akun
                     </DangerButton>
                 </div>
             </div>

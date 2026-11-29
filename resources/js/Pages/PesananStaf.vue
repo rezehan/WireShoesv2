@@ -42,9 +42,10 @@ function tabUrl(tab) {
 </script>
 
 <template>
-    <Head :title="judul" />
+    <div>
+        <Head :title="judul" />
 
-    <AdminLayout :menu="menu" bagian="pesanan">
+        <AdminLayout :menu="menu" bagian="pesanan">
         <div class="space-y-5">
             <h1 class="text-2xl font-semibold tracking-tight text-slate-950 sm:text-[28px]">
                 {{ judul }}
@@ -113,4 +114,5 @@ function tabUrl(tab) {
             />
         </div>
     </AdminLayout>
+    </div>
 </template>

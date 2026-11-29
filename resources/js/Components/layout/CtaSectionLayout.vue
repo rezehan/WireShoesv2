@@ -13,7 +13,7 @@ const actionRoute = computed(() => {
 <template>
     <section id="cta" class="relative w-full overflow-hidden">
         <!-- Background (sama dengan section alur layanan, ganti kalau punya gambar lain) -->
-        <img src="../../assets/how-section.png" alt=""
+        <img src="../../assets/how-section.webp" alt=""
             class="absolute inset-0 w-full h-full object-cover pointer-events-none">
 
         <!-- Overlay supaya teks tetap terbaca -->
