@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\WorkStatus;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Http\RedirectResponse;
@@ -30,7 +32,7 @@ class CustomerOrderController extends Controller
                 'potongan.nilai as potongan_voucher',
             )
             ->whereHas('customer', fn ($query) => $query->where('user_id', $user->id))
-            ->with('items.service:id,nama')
+            ->with(['items.service:id,nama', 'items.shoe:id,label_sepatu,urutan', 'branch:id,nama'])
             ->orderByDesc('orders.tanggal_masuk')
             ->orderByDesc('orders.id')
             ->simplePaginate(10);
@@ -44,19 +46,42 @@ class CustomerOrderController extends Controller
             $metode = $order->metodeSerahTerima();
             $subtotal = (float) $order->total_harga;
             $potongan = (int) ($order->potongan_voucher ?? 0);
-            $bisaPakaiVoucher = $order->status === Order::STATUS_SELESAI
+            $bisaPakaiVoucher = in_array($order->status, [Order::STATUS_DIANTAR, Order::STATUS_SELESAI], true)
                 && $order->diambil_pada === null
                 && $order->diantar_pada === null
                 && $potongan === 0;
+
+            $sepatu = $items
+                ->groupBy(fn (OrderItem $item) => $item->order_shoe_id ?: 0)
+                ->map(function ($group) {
+                    /** @var OrderItem $first */
+                    $first = $group->first();
+
+                    return [
+                        'label' => $first->shoe?->label_sepatu ?? 'Sepatu 1',
+                        'treatments' => $group->map(fn (OrderItem $item) => [
+                            'id' => $item->id,
+                            'nama' => $item->service?->nama ?? 'Layanan WireShoes',
+                            'status' => $item->status_pengerjaan ?? OrderItem::STATUS_ANTRE,
+                            'status_label' => OrderItem::labelStatusPengerjaan($item->status_pengerjaan),
+                        ])->values(),
+                    ];
+                })
+                ->values();
 
             return [
                 'id' => $order->id,
                 'nomor' => $order->nomor_pesanan,
                 'layanan' => $items->pluck('service.nama')->filter()->join(', '),
+                'sepatu' => $sepatu,
+                'cabang' => $order->branch?->nama,
+                'posisi_barang' => $order->posisi_barang,
+                'posisi_label' => Order::labelPosisi($order->posisi_barang),
                 'status' => $order->status,
                 'subtotal' => $subtotal,
                 'potongan_voucher' => $potongan,
                 'bisa_pakai_voucher' => $bisaPakaiVoucher,
+                'bisa_dibatalkan' => $order->status === Order::STATUS_DIPESAN && $order->diterima_pada === null,
                 'voucher' => $this->voucherDiterbitkan($order),
                 'total_harga' => max(0, $subtotal - $potongan),
                 'dipesan' => $this->waktu($order->tanggal_masuk),
@@ -88,10 +113,57 @@ class CustomerOrderController extends Controller
         return Inertia::render('PesananSaya', [
             'pesanan' => $orders->items(),
             'voucherAktif' => $voucherAktif,
-            'pesan' => $request->session()->get('order_voucher_pesan'),
+            'pesan' => $request->session()->get('order_pesan') ?? $request->session()->get('order_voucher_pesan'),
             'prev' => $orders->previousPageUrl(),
             'next' => $orders->nextPageUrl(),
         ]);
+    }
+
+    public function cancel(Request $request, Order $order): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user->isPelanggan(), 403);
+
+        $nomorPesanan = DB::transaction(function () use ($order, $user): string {
+            $locked = Order::query()
+                ->whereKey($order->id)
+                ->with('customer:id,user_id')
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            abort_unless((int) $locked->customer?->user_id === (int) $user->id, 403);
+
+            if ($locked->status !== Order::STATUS_DIPESAN || $locked->diterima_pada !== null) {
+                throw ValidationException::withMessages([
+                    'cancel_order_id' => 'Pesanan hanya bisa dibatalkan selama masih menunggu diterima kasir.',
+                ]);
+            }
+
+            $statusDibatalkan = WorkStatus::firstOrCreate(
+                ['nama' => 'Dibatalkan'],
+                ['urutan' => 5],
+            );
+
+            $items = $locked->items()->lockForUpdate()->get();
+
+            foreach ($items as $item) {
+                $item->status_id = $statusDibatalkan->id;
+                $item->save();
+
+                $item->statusLogs()->create([
+                    'status_id' => $statusDibatalkan->id,
+                    'dicatat_oleh' => $user->id,
+                ]);
+            }
+
+            $locked->status = Order::STATUS_DIBATALKAN;
+            $locked->save();
+
+            return $locked->nomor_pesanan;
+        }, attempts: 3);
+
+        return redirect()->route('orders.mine')
+            ->with('order_pesan', 'Pesanan #'.$nomorPesanan.' berhasil dibatalkan.');
     }
 
     public function redeemVoucher(Request $request): RedirectResponse
@@ -131,9 +203,14 @@ class CustomerOrderController extends Controller
                 ->lockForUpdate()
                 ->first();
 
-            if (! $tujuan || $tujuan->status !== Order::STATUS_SELESAI || $tujuan->diambil_pada !== null || $tujuan->diantar_pada !== null) {
+            if (
+                ! $tujuan
+                || ! in_array($tujuan->status, [Order::STATUS_DIANTAR, Order::STATUS_SELESAI], true)
+                || $tujuan->diambil_pada !== null
+                || $tujuan->diantar_pada !== null
+            ) {
                 throw ValidationException::withMessages([
-                    'order_id' => 'Voucher hanya bisa dipakai pada pesanan lain milik Anda yang sudah selesai dan belum diserahterimakan.',
+                    'order_id' => 'Voucher hanya bisa dipakai pada pesanan lain milik Anda yang sudah selesai dikerjakan dan belum diserahterimakan.',
                 ]);
             }
 

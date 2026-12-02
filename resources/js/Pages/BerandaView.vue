@@ -2,6 +2,7 @@
 import { Head } from '@inertiajs/vue3'
 import Navbar from '@/Components/Navbar.vue'
 import HeroSectionLayout from '@/Components/layout/HeroSectionLayout.vue'
+import AboutSectionLayout from '@/Components/layout/AboutSectionLayout.vue'
 import HowSectionLayout from '@/Components/layout/HowSectionLayout.vue'
 import FeaturesSectionLayout from '@/Components/layout/FeaturesSectionLayout.vue'
 import CtaSectionLayout from '@/Components/layout/CtaSectionLayout.vue'
@@ -22,6 +23,7 @@ defineProps({
 
         <Navbar />
         <HeroSectionLayout />
+        <AboutSectionLayout />
         <HowSectionLayout />
         <FeaturesSectionLayout />
         <CtaSectionLayout />

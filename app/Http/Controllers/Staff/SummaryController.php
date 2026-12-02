@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Staff;
 
 use App\Models\Order;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -35,16 +36,46 @@ class SummaryController extends StaffController
 
         $user = $request->user();
         $hariIni = CarbonImmutable::today(self::TZ);
+        $sekarangWita = CarbonImmutable::now(self::TZ);
+        $sekarangSql = $this->waktuSimpan($sekarangWita);
+        $batasEnamJamSql = $this->waktuSimpan($sekarangWita->addHours(self::BATAS_MENDEKATI_DEADLINE_JAM));
+
         $bulanAktif = isset($data['bulan'])
             ? CarbonImmutable::createFromFormat('!Y-m', $data['bulan'], self::TZ)
             : $hariIni->startOfMonth();
 
-        $aktif = $this->orders()->whereIn('o.status', [Order::STATUS_DIPESAN, Order::STATUS_DIPROSES]);
-        $terlambat = (clone $aktif)->where('i.estimasi', '<', now());
+        $aktif = $this->orders()->whereIn('o.status', [
+            Order::STATUS_DIPESAN,
+            Order::STATUS_DIPROSES,
+            Order::STATUS_DIANTAR,
+        ]);
+
+        $terlambat = (clone $aktif)->where(function (Builder $query) use ($sekarangSql): void {
+            $query
+                ->where(fn (Builder $q) => $q
+                    ->whereIn('o.status', [Order::STATUS_DIPESAN, Order::STATUS_DIPROSES])
+                    ->where('i.estimasi', '<', $sekarangSql))
+                ->orWhere(fn (Builder $q) => $q
+                    ->where('o.status', Order::STATUS_DIANTAR)
+                    ->whereNotNull('o.estimasi_antar')
+                    ->where('o.estimasi_antar', '<', $sekarangSql));
+        });
+
+        $mendekatiDeadline = (clone $aktif)
+            ->whereNotNull('i.estimasi')
+            ->where('i.estimasi', '>=', $sekarangSql)
+            ->where('i.estimasi', '<=', $batasEnamJamSql);
+
+        $mepetDiPusat = (clone $aktif)
+            ->whereNotNull('i.estimasi')
+            ->where('i.estimasi', '<=', $batasEnamJamSql)
+            ->where('o.posisi_barang', Order::POSISI_DI_PUSAT);
 
         $cards = [
             'Pesanan belum selesai' => (clone $aktif)->count(),
             'Pesanan aktif lewat estimasi' => $terlambat->count(),
+            'Pesanan mendekati deadline' => $mendekatiDeadline->count(),
+            'Pesanan mepet deadline di pusat' => $mepetDiPusat->count(),
         ];
 
         if ($user->isAdmin()) {

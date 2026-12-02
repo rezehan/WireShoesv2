@@ -21,6 +21,7 @@ const page = usePage();
                         <h5 class="font-poppins font-bold text-red-900 mb-4">Navigasi</h5>
                         <ul class="space-y-3 text-slate-500">
                             <li><Link href="/" class="transition hover:text-red-700">Beranda</Link></li>
+                            <li><Link href="/#about" class="transition hover:text-red-700">Tentang Kami</Link></li>
                             <li><Link href="/#how-it-works" class="transition hover:text-red-700">Alur Layanan</Link></li>
                             <li><Link href="/#features" class="transition hover:text-red-700">Fitur</Link></li>
                         </ul>

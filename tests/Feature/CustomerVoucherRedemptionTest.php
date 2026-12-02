@@ -180,4 +180,56 @@ class CustomerVoucherRedemptionTest extends TestCase
             ->post('/pesanan-saya/voucher', ['voucher_id' => 1, 'order_id' => 1])
             ->assertForbidden();
     }
+
+    public function test_customer_can_redeem_voucher_while_order_is_diantar_but_not_after_delivery_completes(): void
+    {
+        [$user, , $targetOrder, $voucherId] = $this->setupCustomerWithVoucher(
+            targetStatus: Order::STATUS_DIANTAR,
+        );
+        $targetOrder->update([
+            'metode_serah_terima' => 'antar',
+            'diantar_pada' => null,
+        ]);
+
+        $this->withoutVite()->actingAsFirebase($user);
+
+        $this->get('/pesanan-saya')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('pesanan.0.nomor', $targetOrder->nomor_pesanan)
+                ->where('pesanan.0.status', Order::STATUS_DIANTAR)
+                ->where('pesanan.0.bisa_pakai_voucher', true));
+
+        $this->post('/pesanan-saya/voucher', [
+            'voucher_id' => $voucherId,
+            'order_id' => $targetOrder->id,
+        ])
+            ->assertRedirect(route('orders.mine'))
+            ->assertSessionHas('order_voucher_pesan');
+
+        $this->assertDatabaseHas('vouchers', [
+            'id' => $voucherId,
+            'dipakai_di_order_id' => $targetOrder->id,
+        ]);
+
+        [$userDelivered, , $deliveredOrder, $deliveredVoucherId] = $this->setupCustomerWithVoucher(
+            targetStatus: Order::STATUS_SELESAI,
+        );
+        $deliveredOrder->update([
+            'metode_serah_terima' => 'antar',
+            'diantar_pada' => now(),
+        ]);
+
+        $this->actingAsFirebase($userDelivered)
+            ->post('/pesanan-saya/voucher', [
+                'voucher_id' => $deliveredVoucherId,
+                'order_id' => $deliveredOrder->id,
+            ])
+            ->assertSessionHasErrors('order_id');
+
+        $this->assertDatabaseHas('vouchers', [
+            'id' => $deliveredVoucherId,
+            'dipakai_di_order_id' => null,
+        ]);
+    }
 }

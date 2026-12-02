@@ -55,6 +55,7 @@ class OnlineOrderTest extends TestCase
             'alamat' => 'Jl. Mawar 2',
             'no_telepon' => '08123456789',
             'service_id' => $inactive->id,
+            'metode_serah_terima' => 'ambil',
         ])->assertSessionHasErrors('service_id');
 
         $this->assertDatabaseCount('orders', 0);
@@ -82,6 +83,7 @@ class OnlineOrderTest extends TestCase
                 'alamat' => 'Jl. Mawar 3',
                 'no_telepon' => '08123456789',
                 'service_id' => $service->id,
+                'metode_serah_terima' => 'antar',
                 'catatan' => 'Sepatu putih',
             ])
             ->assertRedirect('/layanan');
@@ -89,7 +91,53 @@ class OnlineOrderTest extends TestCase
         $order = Order::with('items')->sole();
         $this->assertSame(Order::SUMBER_ONLINE, $order->sumber);
         $this->assertSame(Order::STATUS_DIPESAN, $order->status);
+        $this->assertSame('antar', $order->metode_serah_terima);
         $this->assertSame('45000.00', $order->items->sole()->harga);
         $this->assertSame(1, WorkStatus::where('nama', 'Dipesan')->count());
+    }
+
+    public function test_customer_must_choose_valid_handover_method_when_placing_order(): void
+    {
+        $customer = User::factory()->create([
+            'role' => User::ROLE_PELANGGAN,
+            'firebase_uid' => 'cust-srv-3',
+        ]);
+
+        $service = Service::create([
+            'nama' => 'Cuci',
+            'harga' => 20000,
+            'estimasi_hari' => 3,
+            'aktif' => true,
+        ]);
+
+        $this->actingAsFirebase($customer);
+
+        $this->post('/layanan/pesanan', [
+            'nama' => 'Pelanggan',
+            'alamat' => 'Jl. Mawar 4',
+            'no_telepon' => '08123456789',
+            'service_id' => $service->id,
+        ])->assertSessionHasErrors('metode_serah_terima');
+
+        $this->post('/layanan/pesanan', [
+            'nama' => 'Pelanggan',
+            'alamat' => 'Jl. Mawar 4',
+            'no_telepon' => '08123456789',
+            'service_id' => $service->id,
+            'metode_serah_terima' => 'invalid',
+        ])->assertSessionHasErrors('metode_serah_terima');
+
+        $this->assertDatabaseCount('orders', 0);
+
+        $this->post('/layanan/pesanan', [
+            'nama' => 'Pelanggan',
+            'alamat' => 'Jl. Mawar 4',
+            'no_telepon' => '08123456789',
+            'service_id' => $service->id,
+            'metode_serah_terima' => 'ambil',
+        ])->assertRedirect('/layanan');
+
+        $order = Order::sole();
+        $this->assertSame('ambil', $order->metode_serah_terima);
     }
 }

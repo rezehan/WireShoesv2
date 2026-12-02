@@ -42,6 +42,6 @@ class EmailVerificationNotificationController extends Controller
 
     private function verifiedRedirect(Request $request): RedirectResponse
     {
-        return redirect()->intended($request->user()->isStaf() ? route('dashboard', absolute: false) : '/');
+        return redirect()->intended($request->user()->homeRoute());
     }
 }

@@ -109,7 +109,7 @@ class VoucherController extends StaffController
             ? collect()
             : Order::query()
                 ->whereIn('customer_id', $customerIds)
-                ->where('status', Order::STATUS_SELESAI)
+                ->whereIn('status', [Order::STATUS_DIANTAR, Order::STATUS_SELESAI])
                 ->whereNull('diambil_pada')
                 ->whereNull('diantar_pada')
                 ->whereNotExists(function ($query): void {
@@ -249,9 +249,12 @@ class VoucherController extends StaffController
                 ->first();
 
             $this->pastikan(
-                (bool) $tujuan && $tujuan->status === 'selesai' && ! $tujuan->diambil_pada && ! $tujuan->diantar_pada,
+                (bool) $tujuan
+                    && in_array($tujuan->status, [Order::STATUS_DIANTAR, Order::STATUS_SELESAI], true)
+                    && ! $tujuan->diambil_pada
+                    && ! $tujuan->diantar_pada,
                 'tujuan',
-                'Pilih pesanan lain dari pelanggan yang sama, sudah selesai, dan belum diserahterimakan.',
+                'Pilih pesanan lain dari pelanggan yang sama, sudah selesai dikerjakan, dan belum diserahterimakan.',
             );
 
             $this->pastikan($tujuan->total_harga >= $voucher->nilai, 'tujuan', 'Total pesanan lebih kecil dari nilai voucher.');

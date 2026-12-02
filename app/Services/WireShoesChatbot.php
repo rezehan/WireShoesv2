@@ -160,8 +160,9 @@ Daftar layanan aktif WireShoes saat ini:
 
 Alur dan kebijakan WireShoes:
 - Pemesanan online: pelanggan login, verifikasi email, lalu pesan melalui menu Layanan. Pelanggan juga bisa memesan langsung di toko lewat kasir.
-- Serah terima: bisa Ambil di toko atau Diantar kurir (ditetapkan saat kasir menerima pesanan).
+- Serah terima: pelanggan memilih Ambil di toko atau Diantar kurir saat memesan di menu Layanan. Untuk pesanan yang diantar kurir, setelah pengerjaan selesai status berubah menjadi Sedang diantar terlebih dahulu sebelum menjadi Selesai saat sudah diterima pelanggan.
 - Status pesanan online dapat dipantau di menu Pesanan Saya. Semua waktu menggunakan zona WITA.
+- Pembatalan pesanan: pesanan online yang masih berstatus Menunggu diterima kasir dapat dibatalkan langsung oleh pelanggan melalui menu Pesanan Saya.
 - Voucher kompensasi keterlambatan: jika pesanan selesai terlambat minimal 60 menit melewati estimasi selesai, Admin dapat menerbitkan voucher kompensasi sebesar Rp5.000 per jam keterlambatan. Voucher berstatus Terbit dapat dipakai 1 kali pada pesanan lain milik pelanggan yang sama setelah pengerjaan selesai dan sebelum serah terima (langsung dari menu Pesanan Saya atau dibantu staf), dengan syarat total pesanan tujuan minimal sebesar nilai voucher.
 
 Konteks pelanggan saat ini:
@@ -268,7 +269,7 @@ PROMPT;
                 '- #%s | Layanan: %s | Status: %s | Total: %s | Estimasi selesai: %s | Serah terima: %s%s',
                 $order->nomor_pesanan,
                 $layanan,
-                $order->status,
+                Order::labelStatus($order->status),
                 $this->rupiah($total),
                 $estimasi ? CarbonImmutable::parse($estimasi, config('app.timezone'))->setTimezone(self::TZ)->format('d/m/Y H:i').' WITA' : 'Belum ditetapkan',
                 $metode,

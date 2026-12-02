@@ -21,16 +21,21 @@ class CustomerController extends StaffController
         ]);
 
         if (! isset($data['id'])) {
-            $rows = Customer::withCount('orders')->orderBy('nama')->orderBy('id')->paginate(15);
+            $rows = Customer::with('user:id,alamat')->withCount('orders')->orderBy('nama')->orderBy('id')->paginate(15);
 
             return $this->renderStaff($request, 'pelanggan', $this->tabel(
-                ['Nama', 'Nomor HP', 'Jumlah pesanan'],
+                ['Nama', 'Nomor HP', 'Alamat', 'Jumlah pesanan'],
                 $rows,
-                fn ($c) => $this->row([$c->nama, $c->no_telepon, $c->orders_count], 'pelanggan', $c->id),
+                fn ($c) => $this->row([
+                    $c->nama,
+                    $c->no_telepon,
+                    $c->alamat ?: $c->user?->alamat,
+                    $c->orders_count,
+                ], 'pelanggan', $c->id),
             ));
         }
 
-        $c = Customer::with('user:id,email')->findOrFail($data['id']);
+        $c = Customer::with('user:id,email,alamat')->findOrFail($data['id']);
 
         $orders = $this->orders()->where('o.customer_id', $c->id)->orderByDesc('o.id')->paginate(15);
 
@@ -45,7 +50,7 @@ class CustomerController extends StaffController
                 'Nama' => $c->nama,
                 'Email' => $c->user?->email,
                 'Nomor HP' => $c->no_telepon,
-                'Alamat' => $c->alamat,
+                'Alamat' => $c->alamat ?: $c->user?->alamat,
             ],
             ...$this->daftarPesanan($orders),
             'tambahan' => $this->tabel(

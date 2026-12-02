@@ -15,7 +15,7 @@ class EmailVerificationPromptController extends Controller
         $user = $request->user();
 
         if ($user->hasVerifiedEmail()) {
-            return redirect()->intended($user->isStaf() ? route('dashboard', absolute: false) : '/');
+            return redirect()->intended($user->homeRoute());
         }
 
         return Inertia::render('Auth/VerifyEmail', ['status' => session('status')]);

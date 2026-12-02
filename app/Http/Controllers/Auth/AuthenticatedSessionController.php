@@ -50,7 +50,7 @@ class AuthenticatedSessionController extends Controller
         $request->session()->regenerate();
         $request->session()->put('firebase_uid', $user->firebase_uid);
 
-        return redirect()->intended($user->isStaf() ? route('dashboard', absolute: false) : '/');
+        return redirect()->intended($user->homeRoute());
     }
 
     public function destroy(Request $request): RedirectResponse

@@ -210,7 +210,7 @@ function submitRedeem(card) {
                         :class="currentTab === 'terbit' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100'"
                         @click="currentTab = 'terbit'"
                     >
-                        <span>1. Terbitkan Voucher</span>
+                        <span>Terbitkan Voucher</span>
                         <span
                             v-if="ringkasan.perlu_terbit > 0"
                             class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800"
@@ -225,7 +225,7 @@ function submitRedeem(card) {
                         :class="currentTab === 'pakai' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100'"
                         @click="currentTab = 'pakai'"
                     >
-                        <span>2. Gunakan Voucher</span>
+                        <span>Gunakan Voucher</span>
                         <span
                             v-if="readyRedeemCount > 0"
                             class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800"
@@ -420,7 +420,7 @@ function submitRedeem(card) {
                 <!-- TAB 2: GUNAKAN VOUCHER (DAFTAR KARTU LANGSUNG 1 KLIK) -->
                 <div v-if="currentTab === 'pakai'" class="space-y-4">
                     <div class="rounded-xl border border-slate-200 bg-white px-5 py-3.5 text-xs text-slate-600">
-                        Voucher aktif yang sudah punya pesanan <strong>Selesai</strong> (belum serah terima & total ≥ nilai voucher) ditampilkan di paling atas dan bisa langsung dipotongkan dengan 1 klik. Pelanggan online juga dapat memakai vouchernya sendiri di halaman <strong>Pesanan Saya</strong>.
+                        Voucher aktif yang sudah punya pesanan berstatus <strong>Sedang diantar</strong> atau <strong>Selesai</strong> (belum serah terima & total ≥ nilai voucher) ditampilkan di paling atas dan bisa langsung dipotongkan dengan 1 klik. Pelanggan online juga dapat memakai vouchernya sendiri di halaman <strong>Pesanan Saya</strong>.
                     </div>
 
                     <div
@@ -503,7 +503,7 @@ function submitRedeem(card) {
                                 </div>
 
                                 <div v-else class="mt-4 rounded-xl bg-slate-50 px-3.5 py-3 text-xs text-slate-600">
-                                    Belum ada pesanan lain milik <strong>{{ card.pelanggan }}</strong> yang sudah <strong>Selesai</strong>, belum diserahterimakan, dan totalnya minimal <strong>{{ rupiah.format(card.nilai) }}</strong>.
+                                    Belum ada pesanan lain milik <strong>{{ card.pelanggan }}</strong> yang berstatus <strong>Sedang diantar</strong> atau <strong>Selesai</strong>, belum diserahterimakan, dan totalnya minimal <strong>{{ rupiah.format(card.nilai) }}</strong>.
                                 </div>
 
                                 <p

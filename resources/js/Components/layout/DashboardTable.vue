@@ -13,8 +13,17 @@ const props = defineProps({
 const statusColors = {
     Dipesan: 'bg-indigo-50 text-indigo-700',
     Diproses: 'bg-amber-50 text-amber-800',
+    'Sedang diantar': 'bg-sky-50 text-sky-800',
     Selesai: 'bg-emerald-50 text-emerald-800',
     Dibatalkan: 'bg-red-50 text-red-700',
+    Aman: 'bg-emerald-50 text-emerald-800',
+    'Mendekati Deadline': 'bg-amber-50 text-amber-800',
+    'Lewat Deadline': 'bg-red-50 text-red-700',
+    'Di Cabang – Menunggu Kurir': 'bg-slate-100 text-slate-700',
+    'Dibawa Kurir ke Pusat': 'bg-sky-50 text-sky-800',
+    'Di Pusat Pettarani': 'bg-indigo-50 text-indigo-700',
+    'Dibawa Kurir ke Cabang': 'bg-purple-50 text-purple-800',
+    'Tiba di Cabang – Siap Diambil': 'bg-emerald-50 text-emerald-800',
     Terbit: 'bg-emerald-50 text-emerald-800',
     Terpakai: 'bg-indigo-50 text-indigo-700',
     Kedaluwarsa: 'bg-slate-100 text-slate-700',
@@ -28,7 +37,7 @@ const statusColors = {
 
 const hasActions = computed(() => props.baris.some((row) => row.url));
 const statusColumns = computed(() =>
-    props.kolom.map((label) => ['Status', 'Ketersediaan'].includes(label)),
+    props.kolom.map((label) => ['Status', 'Ketersediaan', 'Status Deadline', 'Posisi Barang'].includes(label)),
 );
 </script>
 

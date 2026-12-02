@@ -41,6 +41,7 @@ class EmailVerificationTest extends TestCase
             'alamat' => 'Jalan Test',
             'no_telepon' => '0812345678',
             'service_id' => $service->id,
+            'metode_serah_terima' => 'ambil',
             'harga' => 1,
         ])->assertRedirect('/layanan');
 

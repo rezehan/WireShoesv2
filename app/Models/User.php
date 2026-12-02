@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -18,6 +19,10 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public const ROLE_KASIR = 'kasir';
 
+    public const ROLE_TEKNISI = 'teknisi';
+
+    public const ROLE_KURIR = 'kurir';
+
     public const ROLE_PELANGGAN = 'pelanggan';
 
     protected $fillable = [
@@ -27,6 +32,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'username',
         'alamat',
         'role',
+        'branch_id',
     ];
 
     protected $hidden = [
@@ -44,6 +50,16 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     // Relasi
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
+    public function staffMember(): HasOne
+    {
+        return $this->hasOne(StaffMember::class);
+    }
 
     public function customer(): HasOne
     {
@@ -79,6 +95,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(OrderItemStatusLog::class, 'dicatat_oleh');
     }
 
+    public function locationLogs(): HasMany
+    {
+        return $this->hasMany(OrderLocationLog::class, 'dilakukan_oleh');
+    }
+
     // Helper role
 
     public function isAdmin(): bool
@@ -91,13 +112,43 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->role === self::ROLE_KASIR;
     }
 
+    public function isTeknisi(): bool
+    {
+        return $this->role === self::ROLE_TEKNISI;
+    }
+
+    public function isKurir(): bool
+    {
+        return $this->role === self::ROLE_KURIR;
+    }
+
     public function isPelanggan(): bool
     {
         return $this->role === self::ROLE_PELANGGAN;
     }
 
-    public function isStaf(): bool
+    public function isAdminAtauKasir(): bool
     {
         return in_array($this->role, [self::ROLE_ADMIN, self::ROLE_KASIR], true);
+    }
+
+    public function isStaf(): bool
+    {
+        return in_array($this->role, [
+            self::ROLE_ADMIN,
+            self::ROLE_KASIR,
+            self::ROLE_TEKNISI,
+            self::ROLE_KURIR,
+        ], true);
+    }
+
+    public function homeRoute(): string
+    {
+        return match ($this->role) {
+            self::ROLE_ADMIN, self::ROLE_KASIR => route('dashboard', absolute: false),
+            self::ROLE_TEKNISI => route('staff.teknisi', absolute: false),
+            self::ROLE_KURIR => route('staff.kurir', absolute: false),
+            default => '/',
+        };
     }
 }

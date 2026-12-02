@@ -1,10 +1,9 @@
 <script setup>
-import InputError from '@/Components/InputError.vue';
-import InputLabel from '@/Components/InputLabel.vue';
-import PrimaryButton from '@/Components/PrimaryButton.vue';
-import TextInput from '@/Components/TextInput.vue';
-import { useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import { useForm } from '@inertiajs/vue3';
+import BaseAlert from '@/Components/ui/BaseAlert.vue';
+import BaseButton from '@/Components/ui/BaseButton.vue';
+import BaseInput from '@/Components/ui/BaseInput.vue';
 
 const passwordInput = ref(null);
 const currentPasswordInput = ref(null);
@@ -22,11 +21,11 @@ const updatePassword = () => {
         onError: () => {
             if (form.errors.password) {
                 form.reset('password', 'password_confirmation');
-                passwordInput.value.focus();
+                passwordInput.value?.focus();
             }
             if (form.errors.current_password) {
                 form.reset('current_password');
-                currentPasswordInput.value.focus();
+                currentPasswordInput.value?.focus();
             }
         },
     });
@@ -34,90 +33,79 @@ const updatePassword = () => {
 </script>
 
 <template>
-    <section>
-        <header>
-            <h2 class="text-lg font-medium text-gray-900">
-                Ubah Password
-            </h2>
+    <div class="flex h-full flex-col">
+        <header class="flex items-start gap-3.5 border-b border-slate-100 pb-5">
+            <div class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                </svg>
+            </div>
 
-            <p class="mt-1 text-sm text-gray-600">
-                Pastikan akun Anda menggunakan password yang panjang dan aman.
-            </p>
+            <div>
+                <h2 class="text-lg font-semibold text-slate-900">
+                    Ubah Password
+                </h2>
+
+                <p class="mt-0.5 text-sm text-slate-600">
+                    Gunakan password minimal 8 karakter yang sulit ditebak.
+                </p>
+            </div>
         </header>
 
-        <form @submit.prevent="updatePassword" class="mt-6 space-y-6">
-            <div>
-                <InputLabel for="current_password" value="Password Sekarang" />
+        <form class="mt-6 flex flex-1 flex-col gap-5" @submit.prevent="updatePassword">
+            <BaseAlert v-if="form.errors.firebase">{{ form.errors.firebase }}</BaseAlert>
 
-                <TextInput
-                    id="current_password"
-                    ref="currentPasswordInput"
-                    v-model="form.current_password"
-                    type="password"
-                    class="mt-1 block w-full"
-                    autocomplete="current-password"
-                />
+            <BaseInput
+                ref="currentPasswordInput"
+                v-model="form.current_password"
+                label="Password sekarang"
+                name="current_password"
+                type="password"
+                autocomplete="current-password"
+                placeholder="Masukkan password saat ini"
+                :error="form.errors.current_password"
+            />
 
-                <InputError
-                    :message="form.errors.current_password"
-                    class="mt-2"
-                />
-            </div>
+            <BaseInput
+                ref="passwordInput"
+                v-model="form.password"
+                label="Password baru"
+                name="password"
+                type="password"
+                autocomplete="new-password"
+                placeholder="Minimal 8 karakter"
+                :error="form.errors.password"
+            />
 
-            <div>
-                <InputLabel for="password" value="Password Baru" />
+            <BaseInput
+                v-model="form.password_confirmation"
+                label="Konfirmasi password"
+                name="password_confirmation"
+                type="password"
+                autocomplete="new-password"
+                placeholder="Ulangi password baru"
+                :error="form.errors.password_confirmation"
+            />
 
-                <TextInput
-                    id="password"
-                    ref="passwordInput"
-                    v-model="form.password"
-                    type="password"
-                    class="mt-1 block w-full"
-                    autocomplete="new-password"
-                />
-
-                <InputError :message="form.errors.password" class="mt-2" />
-            </div>
-
-            <div>
-                <InputLabel
-                    for="password_confirmation"
-                    value="Konfirmasi Password"
-                />
-
-                <TextInput
-                    id="password_confirmation"
-                    v-model="form.password_confirmation"
-                    type="password"
-                    class="mt-1 block w-full"
-                    autocomplete="new-password"
-                />
-
-                <InputError
-                    :message="form.errors.password_confirmation"
-                    class="mt-2"
-                />
-            </div>
-
-            <InputError :message="form.errors.firebase" />
-
-            <div class="flex items-center gap-4">
-                <PrimaryButton :disabled="form.processing">Simpan</PrimaryButton>
+            <div class="mt-auto flex flex-wrap items-center gap-4 pt-2">
+                <BaseButton type="submit" :loading="form.processing">
+                    {{ form.processing ? 'Menyimpan…' : 'Ubah password' }}
+                </BaseButton>
 
                 <Transition
-                    enter-active-class="transition ease-in-out"
+                    enter-active-class="transition ease-in-out duration-200"
                     enter-from-class="opacity-0"
-                    leave-active-class="transition ease-in-out"
+                    leave-active-class="transition ease-in-out duration-200"
                     leave-to-class="opacity-0"
                 >
                     <p
                         v-if="form.recentlySuccessful"
-                        class="text-sm text-gray-600"
+                        class="text-sm font-semibold text-emerald-700"
                     >
-                        Tersimpan.
+                        Password diperbarui.
                     </p>
                 </Transition>
             </div>
         </form>
-    </section>
+    </div>
 </template>

@@ -2,8 +2,10 @@
 
 namespace Database\Seeders;
 
+use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Service;
 use App\Models\WorkStatus;
 use Carbon\CarbonImmutable;
@@ -15,9 +17,14 @@ class WireShoesDashboardDemoSeeder extends Seeder
 {
     public function run(): void
     {
+        $this->call(BranchSeeder::class);
+
         $now = CarbonImmutable::now(config('app.timezone'))->startOfMinute();
 
         DB::transaction(function () use ($now): void {
+            $pusat = Branch::where('is_pusat', true)->first();
+            $cabang = Branch::where('is_pusat', false)->first() ?? $pusat;
+
             $pelanggan = Customer::firstOrCreate(['kode_unik' => 'WSDASHDEMO01'], [
                 'nama' => 'Pelanggan Demo WireShoes',
                 'alamat' => 'Alamat contoh WireShoes',
@@ -80,6 +87,13 @@ class WireShoesDashboardDemoSeeder extends Seeder
                 $order->forceFill([
                     'nomor_pesanan' => (string) $nomor,
                     'customer_id' => $pelanggan->id,
+                    'branch_id' => $cabang?->id,
+                    'posisi_barang' => match ($tahap) {
+                        'dipesan' => Order::POSISI_DI_CABANG_MASUK,
+                        'diproses' => Order::POSISI_DI_PUSAT,
+                        'selesai' => Order::POSISI_DI_CABANG_SIAP,
+                        default => Order::POSISI_DI_CABANG_MASUK,
+                    },
                     'nama_pemesan' => $pelanggan->nama,
                     'sumber' => $sumber,
                     'status' => $tahap,
@@ -92,10 +106,18 @@ class WireShoesDashboardDemoSeeder extends Seeder
                     'diantar_pada' => $aktualAntar,
                 ])->save();
 
+                $shoe = $order->shoes()->create([
+                    'urutan' => 1,
+                    'label_sepatu' => 'Sepatu 1',
+                ]);
+
                 $item = $order->items()->create([
+                    'order_shoe_id' => $shoe->id,
                     'service_id' => $layanan[$pilihan]->id,
                     'harga' => $layanan[$pilihan]->harga,
                     'status_id' => $status[$tahap]->id,
+                    'status_pengerjaan' => $siap !== null ? OrderItem::STATUS_SELESAI : OrderItem::STATUS_ANTRE,
+                    'teknisi_id' => $tahap === 'dipesan' ? null : $teknisi,
                     'estimasi_selesai' => $estimasi,
                     'tanggal_selesai' => $siap,
                 ]);

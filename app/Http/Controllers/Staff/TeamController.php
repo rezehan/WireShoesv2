@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Staff;
 
+use App\Models\Branch;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -96,10 +97,17 @@ class TeamController extends StaffController
             ? (clone $team)->whereIn('jabatan', ['teknisi', 'kurir'])->find($data['id'])
             : null;
 
-        $akun = User::whereIn('role', [User::ROLE_ADMIN, User::ROLE_KASIR])
+        $akun = User::with('branch:id,nama')
+            ->whereIn('role', [User::ROLE_ADMIN, User::ROLE_KASIR, User::ROLE_TEKNISI, User::ROLE_KURIR])
             ->whereNotNull('firebase_uid')
             ->orderBy('name')
-            ->get(['id', 'name', 'email', 'role']);
+            ->get(['id', 'name', 'email', 'role', 'branch_id']);
+
+        $branchOptions = ['' => 'Belum ditetapkan'] + Branch::aktif()
+            ->orderByDesc('is_pusat')
+            ->orderBy('nama')
+            ->pluck('nama', 'id')
+            ->all();
 
         return $this->renderStaff($request, 'tim', [
             'tabs' => $tabs,
@@ -110,8 +118,13 @@ class TeamController extends StaffController
                 fn ($s) => $this->row([$s->nama, ucfirst($s->jabatan)], $s->user_id ? null : 'tim', $s->id, 'akun'),
             ),
             'tambahan' => [
-                'kolom' => ['Akun Firebase', 'Email', 'Hak akses'],
-                'baris' => $akun->map(fn ($u) => $this->row([$u->name, $u->email, ucfirst($u->role)])),
+                'kolom' => ['Akun Firebase', 'Email', 'Hak akses', 'Cabang'],
+                'baris' => $akun->map(fn ($u) => $this->row([
+                    $u->name,
+                    $u->email,
+                    ucfirst($u->role),
+                    $u->branch?->nama ?? '—',
+                ])),
             ],
             'forms' => [
                 $this->form($pekerja ? 'Edit nama pekerja' : 'Tambah teknisi atau kurir', route('staff.tim.pekerja'), [
@@ -137,7 +150,10 @@ class TeamController extends StaffController
                         '' => 'Pilih hak akses',
                         'admin' => 'Admin',
                         'kasir' => 'Kasir',
+                        'teknisi' => 'Teknisi',
+                        'kurir' => 'Kurir',
                     ]),
+                    $this->field('branch_id', 'Cabang tugas', '', 'select', $branchOptions),
                 ]),
             ],
         ]);
@@ -173,7 +189,8 @@ class TeamController extends StaffController
 
         $data = $request->validate([
             'user_id' => 'required|integer',
-            'role' => 'required|in:admin,kasir',
+            'role' => ['required', Rule::in([User::ROLE_ADMIN, User::ROLE_KASIR, User::ROLE_TEKNISI, User::ROLE_KURIR])],
+            'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')],
         ]);
 
         DB::transaction(function () use ($data, $request): void {
@@ -195,7 +212,13 @@ class TeamController extends StaffController
                 'Hak akses akun yang sedang dipakai tidak bisa diubah.',
             );
 
-            $u->update(['role' => $data['role']]);
+            $updates = ['role' => $data['role']];
+
+            if (array_key_exists('branch_id', $data)) {
+                $updates['branch_id'] = $data['branch_id'];
+            }
+
+            $u->update($updates);
 
             DB::table('staff_members')->updateOrInsert(['user_id' => $u->id], [
                 'nama' => Str::limit($u->name, 100, ''),

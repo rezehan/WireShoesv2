@@ -64,6 +64,18 @@ const filterFields = computed(() => [
     ...props.filters,
 ]);
 
+const exportPesananUrl = computed(() => {
+    if (props.bagian !== 'laporan' || props.tab !== 'pesanan') return null;
+
+    const params = Object.fromEntries(
+        props.filters
+            .filter(({ name, value }) => ['mulai', 'akhir'].includes(name) && value)
+            .map(({ name, value }) => [name, value]),
+    );
+
+    return route('staff.laporan.pesanan.export', params);
+});
+
 const summary = computed(() => {
     if (props.bagian !== 'ringkasan' || !props.cards) return null;
 
@@ -129,13 +141,23 @@ function tabUrl(tab) {
                 <dl class="grid auto-rows-fr gap-4 sm:grid-cols-2"
                     :class="Object.keys(cards).length > 2 ? 'xl:grid-cols-3' : ''">
                     <div v-for="(value, label) in cards" :key="label"
-                        class="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5">
+                        class="flex min-w-0 flex-col rounded-2xl border bg-white p-5"
+                        :class="label.includes('mepet')
+                            ? 'border-red-200 bg-red-50/30'
+                            : label.includes('mendekati')
+                                ? 'border-amber-200 bg-amber-50/30'
+                                : 'border-slate-200'">
                         <dt class="text-sm text-slate-600">
-                            <span class="mb-4 grid size-10 place-items-center rounded-xl bg-slate-100 text-slate-700"
+                            <span class="mb-4 grid size-10 place-items-center rounded-xl"
+                                :class="label.includes('mepet')
+                                    ? 'bg-red-100 text-red-700'
+                                    : label.includes('mendekati')
+                                        ? 'bg-amber-100 text-amber-800'
+                                        : 'bg-slate-100 text-slate-700'"
                                 aria-hidden="true">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
                                     stroke-linecap="round" stroke-linejoin="round" class="size-5">
-                                    <path v-if="label.includes('estimasi')"
+                                    <path v-if="label.includes('estimasi') || label.includes('deadline')"
                                         d="M12 7v5l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" />
                                     <path v-else-if="label.toLowerCase().includes('voucher')"
                                         d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM14 6v2m0 3v2m0 3v2" />
@@ -207,11 +229,32 @@ function tabUrl(tab) {
                 :prev="table.prev"
                 :next="table.next"
             >
-                <template v-if="bagian === 'ringkasan'" #actions>
-                    <Link :href="route('staff.pesanan')"
-                        class="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                        Semua pesanan
-                    </Link>
+                <template v-if="bagian === 'ringkasan' || exportPesananUrl" #actions>
+                    <div v-if="bagian === 'ringkasan'" class="flex flex-wrap gap-2">
+                        <Link :href="route('staff.pesanan', { tab: 'aktif', filter_cepat: 'mendekati_deadline' })"
+                            class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-800 hover:bg-amber-100">
+                            Mendekati Deadline
+                        </Link>
+                        <Link :href="route('staff.pesanan', { tab: 'aktif', filter_cepat: 'lewat_deadline' })"
+                            class="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-100">
+                            Lewat Deadline
+                        </Link>
+                        <Link :href="route('staff.pesanan')"
+                            class="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                            Semua pesanan
+                        </Link>
+                    </div>
+
+                    <a v-else-if="exportPesananUrl" :href="exportPesananUrl"
+                        class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                            <polyline points="7 10 12 15 17 10" />
+                            <line x1="12" y1="15" x2="12" y2="3" />
+                        </svg>
+                        Unduh Excel
+                    </a>
                 </template>
             </DashboardTable>
         </div>

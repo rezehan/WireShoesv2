@@ -1,9 +1,9 @@
 <script setup>
-import InputError from '@/Components/InputError.vue';
-import InputLabel from '@/Components/InputLabel.vue';
-import PrimaryButton from '@/Components/PrimaryButton.vue';
-import TextInput from '@/Components/TextInput.vue';
+import { computed } from 'vue';
 import { Link, useForm, usePage } from '@inertiajs/vue3';
+import BaseAlert from '@/Components/ui/BaseAlert.vue';
+import BaseButton from '@/Components/ui/BaseButton.vue';
+import BaseInput from '@/Components/ui/BaseInput.vue';
 
 defineProps({
     mustVerifyEmail: {
@@ -14,111 +14,117 @@ defineProps({
     },
 });
 
-const user = usePage().props.auth.user;
+const page = usePage();
+const user = computed(() => page.props.auth.user);
 
 const form = useForm({
-    name: user.name,
-    email: user.email,
+    name: user.value.name,
+    email: user.value.email,
     current_password: '',
 });
+
+const emailChanged = computed(() => (
+    form.email.trim().toLowerCase() !== (user.value?.email ?? '').toLowerCase()
+));
 </script>
 
 <template>
-    <section>
-        <header>
-            <h2 class="text-lg font-medium text-gray-900">
-                Informasi Profil
-            </h2>
+    <div class="flex h-full flex-col">
+        <header class="flex items-start gap-3.5 border-b border-slate-100 pb-5">
+            <div class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+                </svg>
+            </div>
 
-            <p class="mt-1 text-sm text-gray-600">
-                Perbarui nama dan alamat email akun Anda.
-            </p>
+            <div>
+                <h2 class="text-lg font-semibold text-slate-900">
+                    Informasi Profil
+                </h2>
+
+                <p class="mt-0.5 text-sm text-slate-600">
+                    Perbarui nama tampilan dan alamat email akun Anda.
+                </p>
+            </div>
         </header>
 
         <form
-            @submit.prevent="form.patch(route('profile.update'), { onFinish: () => form.reset('current_password') })"
-            class="mt-6 space-y-6"
+            class="mt-6 flex flex-1 flex-col gap-5"
+            @submit.prevent="form.patch(route('profile.update'), { preserveScroll: true, onFinish: () => form.reset('current_password') })"
         >
-            <div>
-                <InputLabel for="name" value="Nama" />
+            <BaseAlert v-if="form.errors.firebase">{{ form.errors.firebase }}</BaseAlert>
 
-                <TextInput
-                    id="name"
-                    type="text"
-                    class="mt-1 block w-full"
-                    v-model="form.name"
-                    required
-                    autofocus
-                    autocomplete="name"
-                />
+            <BaseAlert v-if="status === 'email-change-requested'" variant="success">
+                Tautan verifikasi sudah dikirim. Buka tautan di alamat email yang baru, lalu masuk kembali dengan alamat tersebut.
+            </BaseAlert>
 
-                <InputError class="mt-2" :message="form.errors.name" />
-            </div>
+            <BaseInput
+                v-model="form.name"
+                label="Nama"
+                name="name"
+                type="text"
+                autocomplete="name"
+                required
+                :error="form.errors.name"
+            />
 
-            <div>
-                <InputLabel for="email" value="Email" />
+            <BaseInput
+                v-model="form.email"
+                label="Email"
+                name="email"
+                type="email"
+                autocomplete="username"
+                required
+                :error="form.errors.email"
+            />
 
-                <TextInput
-                    id="email"
-                    type="email"
-                    class="mt-1 block w-full"
-                    v-model="form.email"
-                    required
-                    autocomplete="username"
-                />
+            <BaseInput
+                v-if="emailChanged"
+                v-model="form.current_password"
+                label="Password sekarang"
+                name="email-change-password"
+                type="password"
+                autocomplete="current-password"
+                placeholder="Masukkan password sekarang"
+                hint="Masukkan password sekarang untuk mengonfirmasi perubahan email."
+                required
+                :error="form.errors.current_password"
+            />
 
-                <InputError class="mt-2" :message="form.errors.email" />
-            </div>
-
-            <div v-if="form.email.trim().toLowerCase() !== user.email">
-                <InputLabel for="email-change-password" value="Password sekarang" />
-                <TextInput
-                    id="email-change-password"
-                    v-model="form.current_password"
-                    type="password"
-                    class="mt-1 block w-full"
-                    autocomplete="current-password"
-                    required
-                />
-                <InputError class="mt-2" :message="form.errors.current_password" />
-            </div>
-
-            <InputError class="mt-2" :message="form.errors.firebase" />
-
-            <p v-if="status === 'email-change-requested'" class="text-sm font-medium text-green-700">
-                Buka tautan di alamat email yang baru, lalu masuk kembali dengan alamat tersebut.
-            </p>
-
-            <div v-if="mustVerifyEmail && user.email_verified_at === null">
-                <p class="mt-2 text-sm text-gray-800">
+            <div
+                v-if="mustVerifyEmail && user.email_verified_at === null"
+                class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+            >
+                <p>
                     Email Anda belum terverifikasi.
                     <Link
                         :href="route('verification.notice')"
-                        class="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+                        class="font-semibold text-red-700 underline hover:text-red-800 focus:outline-none"
                     >
                         Buka halaman verifikasi email.
                     </Link>
                 </p>
-
             </div>
 
-            <div class="flex items-center gap-4">
-                <PrimaryButton :disabled="form.processing">Simpan</PrimaryButton>
+            <div class="mt-auto flex flex-wrap items-center gap-4 pt-2">
+                <BaseButton type="submit" :loading="form.processing">
+                    {{ form.processing ? 'Menyimpan…' : 'Simpan perubahan' }}
+                </BaseButton>
 
                 <Transition
-                    enter-active-class="transition ease-in-out"
+                    enter-active-class="transition ease-in-out duration-200"
                     enter-from-class="opacity-0"
-                    leave-active-class="transition ease-in-out"
+                    leave-active-class="transition ease-in-out duration-200"
                     leave-to-class="opacity-0"
                 >
                     <p
                         v-if="form.recentlySuccessful"
-                        class="text-sm text-gray-600"
+                        class="text-sm font-semibold text-emerald-700"
                     >
                         Tersimpan.
                     </p>
                 </Transition>
             </div>
         </form>
-    </section>
+    </div>
 </template>

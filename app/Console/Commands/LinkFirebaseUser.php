@@ -27,8 +27,14 @@ class LinkFirebaseUser extends Command
             return self::FAILURE;
         }
 
-        if ($role !== null && ! in_array($role, [User::ROLE_ADMIN, User::ROLE_KASIR, User::ROLE_PELANGGAN], true)) {
-            $this->error('Role harus admin, kasir, atau pelanggan.');
+        if ($role !== null && ! in_array($role, [
+            User::ROLE_ADMIN,
+            User::ROLE_KASIR,
+            User::ROLE_TEKNISI,
+            User::ROLE_KURIR,
+            User::ROLE_PELANGGAN,
+        ], true)) {
+            $this->error('Role harus admin, kasir, teknisi, kurir, atau pelanggan.');
 
             return self::FAILURE;
         }
@@ -88,6 +94,11 @@ class LinkFirebaseUser extends Command
 
             if ($user->isPelanggan()) {
                 $user->ensureCustomer();
+            } elseif (in_array($user->role, [User::ROLE_TEKNISI, User::ROLE_KURIR], true)) {
+                DB::table('staff_members')->updateOrInsert(['user_id' => $user->id], [
+                    'nama' => Str::limit($user->name, 100, ''),
+                    'jabatan' => $user->role,
+                ]);
             }
 
             $this->info('Akun WireShoes terhubung sebagai '.$user->role.'.');

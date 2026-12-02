@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Service;
 use App\Models\User;
 use App\Models\WorkStatus;
@@ -12,6 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
+use ZipArchive;
 
 class StaffDashboardTest extends TestCase
 {
@@ -133,6 +135,16 @@ class StaffDashboardTest extends TestCase
 
         $this->assertSame(Order::SUMBER_TOKO, $order->sumber);
         $this->assertSame(Order::STATUS_DIPESAN, $order->status);
+        $this->assertSame('ambil', $order->metode_serah_terima);
+
+        $this->get('/pesanan?id='.$order->id)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('detail.Nomor HP', '08123456789')
+                ->where('detail.Alamat', 'Jl. Merdeka 1')
+                ->where('forms.0.fields', fn ($fields) => collect($fields)->every(
+                    fn ($field) => ! in_array($field['name'], ['serah', 'metode_serah_terima', 'kurir_id', 'estimasi_antar'], true),
+                )));
 
         $estimasi = CarbonImmutable::now('Asia/Makassar')->addDays(2)->format('Y-m-d\TH:i');
 
@@ -141,7 +153,6 @@ class StaffDashboardTest extends TestCase
             'status' => Order::STATUS_DIPROSES,
             'estimasi_selesai' => $estimasi,
             'harga_item_'.$item->id => 25000,
-            'metode_serah_terima' => 'ambil',
             'teknisi_id' => $teknisiId,
         ])->assertRedirect(route('staff.pesanan', ['id' => $order->id]));
 
@@ -152,10 +163,27 @@ class StaffDashboardTest extends TestCase
         $this->assertSame($teknisiId, $order->teknisi_id);
         $this->assertNotNull($order->diterima_pada);
 
+        $this->get('/pesanan?id='.$order->id)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('forms.0.fields', function ($fields): bool {
+                    $serah = collect($fields)->firstWhere('name', 'serah');
+
+                    return $serah !== null && $serah['options'] === [
+                        '' => 'Belum diserahterimakan',
+                        'ambil' => 'Sudah diambil',
+                    ];
+                }));
+
+        $this->post('/dashboard/pesanan/item-status', [
+            'order_item_id' => $item->id,
+            'status_pengerjaan' => OrderItem::STATUS_SELESAI,
+            'teknisi_id' => $teknisiId,
+        ])->assertRedirect();
+
         $this->post('/dashboard/pesanan', [
             'id' => $order->id,
             'status' => Order::STATUS_SELESAI,
-            'metode_serah_terima' => 'ambil',
             'serah' => 'ambil',
         ])->assertRedirect(route('staff.pesanan', ['id' => $order->id]));
 
@@ -224,7 +252,8 @@ class StaffDashboardTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('baris.0.nilai.0', $order->nomor_pesanan)
-                ->where('baris.0.nilai.5', '59 menit'));
+                ->where('baris.0.nilai.2', '08123456111')
+                ->where('baris.0.nilai.6', '59 menit'));
 
         $this->get('/voucher')
             ->assertOk()
@@ -330,6 +359,7 @@ class StaffDashboardTest extends TestCase
             'kode_unik' => 'CSTALL0001',
             'nama' => 'Budi',
             'no_telepon' => '0822222222',
+            'alamat' => 'Jl. Kenanga 5',
         ]);
 
         $this->withoutVite()->actingAsFirebase($admin);
@@ -374,7 +404,11 @@ class StaffDashboardTest extends TestCase
         ]);
 
         // Pelanggan
-        $this->get('/pelanggan')->assertOk();
+        $this->get('/pelanggan')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('kolom', ['Nama', 'Nomor HP', 'Alamat', 'Jumlah pesanan'])
+                ->where('baris.0.nilai.2', 'Jl. Kenanga 5'));
         $this->get('/pelanggan?id='.$customer->id)->assertOk();
 
         // Laporan semua tab
@@ -443,5 +477,292 @@ class StaffDashboardTest extends TestCase
                 ->has('baris', 2)
                 ->where('baris.0.nilai.0', $orderDipesan->nomor_pesanan)
                 ->where('baris.1.nilai.0', $orderDiprosesFuture->nomor_pesanan));
+    }
+
+    public function test_courier_order_requires_diantar_status_before_selesai_and_tracks_delivery(): void
+    {
+        $admin = $this->createStaff(User::ROLE_ADMIN, 'admin-courier');
+        $kasir = $this->createStaff(User::ROLE_KASIR, 'kasir-courier');
+        $service = Service::create(['nama' => 'Cuci', 'harga' => 20000, 'estimasi_hari' => 2, 'aktif' => true]);
+        $statusDipesan = WorkStatus::create(['nama' => 'Dipesan', 'urutan' => 1]);
+        $kurirId = DB::table('staff_members')->insertGetId([
+            'nama' => 'Surya Kurir',
+            'jabatan' => 'kurir',
+        ]);
+        $customer = Customer::create([
+            'kode_unik' => 'CSTANTAR01',
+            'nama' => 'Bima',
+            'no_telepon' => '08123456780',
+        ]);
+
+        $order = Order::buatDenganNomorUnik($customer, [
+            'sumber' => Order::SUMBER_ONLINE,
+            'status' => Order::STATUS_DIPESAN,
+            'metode_serah_terima' => 'antar',
+            'tanggal_masuk' => now()->subMinutes(10),
+            'dibuat_oleh' => $kasir->id,
+        ]);
+        $item = $order->items()->create([
+            'service_id' => $service->id,
+            'harga' => 20000,
+            'status_id' => $statusDipesan->id,
+        ]);
+
+        $this->withoutVite()->actingAsFirebase($kasir);
+
+        $estimasiSelesai = CarbonImmutable::now('Asia/Makassar')->addDays(2)->format('Y-m-d\TH:i');
+
+        $this->post('/dashboard/pesanan', [
+            'id' => $order->id,
+            'status' => Order::STATUS_DIPROSES,
+            'estimasi_selesai' => $estimasiSelesai,
+            'harga_item_'.$item->id => 25000,
+        ])->assertRedirect(route('staff.pesanan', ['id' => $order->id]));
+
+        $this->get('/pesanan?id='.$order->id)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('forms.0.fields.1.name', 'status')
+                ->where('forms.0.fields.1.options', [
+                    Order::STATUS_DIPROSES => 'Diproses',
+                    Order::STATUS_DIANTAR => 'Sedang diantar',
+                    Order::STATUS_DIBATALKAN => 'Dibatalkan',
+                ]));
+
+        $estimasiAntar = CarbonImmutable::now('Asia/Makassar')->addHours(3)->format('Y-m-d\TH:i');
+
+        $this->post('/dashboard/pesanan', [
+            'id' => $order->id,
+            'status' => Order::STATUS_SELESAI,
+            'kurir_id' => $kurirId,
+            'estimasi_antar' => $estimasiAntar,
+        ])->assertSessionHasErrors('status');
+
+        $this->assertSame(Order::STATUS_DIPROSES, $order->fresh()->status);
+
+        $this->post('/dashboard/pesanan', [
+            'id' => $order->id,
+            'status' => Order::STATUS_DIANTAR,
+        ])->assertSessionHasErrors('kurir_id');
+
+        $this->post('/dashboard/pesanan', [
+            'id' => $order->id,
+            'status' => Order::STATUS_DIANTAR,
+            'kurir_id' => $kurirId,
+        ])->assertSessionHasErrors('estimasi_antar');
+
+        $this->post('/dashboard/pesanan', [
+            'id' => $order->id,
+            'status' => Order::STATUS_DIANTAR,
+            'kurir_id' => $kurirId,
+            'estimasi_antar' => $estimasiAntar,
+        ])->assertSessionHasErrors('status');
+
+        $this->post('/dashboard/pesanan/item-status', [
+            'order_item_id' => $item->id,
+            'status_pengerjaan' => OrderItem::STATUS_SELESAI,
+        ])->assertRedirect();
+
+        $this->post('/dashboard/pesanan', [
+            'id' => $order->id,
+            'status' => Order::STATUS_DIANTAR,
+            'kurir_id' => $kurirId,
+            'estimasi_antar' => $estimasiAntar,
+        ])->assertRedirect(route('staff.pesanan', ['id' => $order->id]));
+
+        $order->refresh();
+        $item->refresh();
+        $this->assertSame(Order::STATUS_DIANTAR, $order->status);
+        $this->assertNull($order->diantar_pada);
+        $this->assertNotNull($item->tanggal_selesai);
+        $this->assertSame(OrderItem::STATUS_SELESAI, $item->status_pengerjaan);
+        $this->assertDatabaseHas('work_statuses', ['nama' => 'Selesai']);
+        $selesaiStatusId = WorkStatus::where('nama', 'Selesai')->value('id');
+        $this->assertDatabaseHas('order_item_status_logs', [
+            'order_item_id' => $item->id,
+            'status_id' => $selesaiStatusId,
+        ]);
+
+        $this->get('/dashboard')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('cards.Pesanan belum selesai', 1)
+                ->where('baris.0.nilai.0', $order->nomor_pesanan)
+                ->where('baris.0.nilai.2', '08123456780')
+                ->where('baris.0.nilai.4', 'Sedang diantar'));
+
+        $this->get('/pesanan?id='.$order->id)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('detail.Status', 'Sedang diantar')
+                ->where('detail.Cara serah terima', 'Diantar kurir')
+                ->where('forms.0.fields.1.options', [
+                    Order::STATUS_DIANTAR => 'Sedang diantar',
+                    Order::STATUS_SELESAI => 'Selesai',
+                ])
+                ->where('forms.0.fields', fn ($fields) => collect($fields)->every(
+                    fn ($field) => ! in_array($field['name'], ['serah', 'metode_serah_terima'], true),
+                )));
+
+        $initialTanggalSelesai = $item->tanggal_selesai->toDateTimeString();
+
+        $this->post('/dashboard/pesanan', [
+            'id' => $order->id,
+            'status' => Order::STATUS_SELESAI,
+            'kurir_id' => $kurirId,
+            'estimasi_antar' => $estimasiAntar,
+        ])->assertRedirect(route('staff.pesanan', ['id' => $order->id]));
+
+        $order->refresh();
+        $item->refresh();
+        $this->assertSame(Order::STATUS_SELESAI, $order->status);
+        $this->assertNotNull($order->diantar_pada);
+        $this->assertSame($initialTanggalSelesai, $item->tanggal_selesai->toDateTimeString());
+
+        $this->actingAsFirebase($admin)
+            ->get('/laporan?tab=kurir')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('baris.0.nilai.0', 'Surya Kurir')
+                ->where('baris.0.nilai.1', 1));
+    }
+
+    public function test_pickup_order_cannot_transition_to_diantar(): void
+    {
+        $kasir = $this->createStaff(User::ROLE_KASIR, 'kasir-pickup');
+        $service = Service::create(['nama' => 'Cuci', 'harga' => 20000, 'estimasi_hari' => 2, 'aktif' => true]);
+        $statusDiproses = WorkStatus::create(['nama' => 'Diproses', 'urutan' => 2]);
+        $kurirId = DB::table('staff_members')->insertGetId([
+            'nama' => 'Kurir A',
+            'jabatan' => 'kurir',
+        ]);
+        $customer = Customer::create([
+            'kode_unik' => 'CSTAMBIL01',
+            'nama' => 'Rudi',
+            'no_telepon' => '08123456781',
+        ]);
+
+        $order = Order::buatDenganNomorUnik($customer, [
+            'sumber' => Order::SUMBER_TOKO,
+            'status' => Order::STATUS_DIPROSES,
+            'metode_serah_terima' => 'ambil',
+            'tanggal_masuk' => now()->subHour(),
+            'diterima_pada' => now()->subMinutes(50),
+            'dibuat_oleh' => $kasir->id,
+        ]);
+        $order->items()->create([
+            'service_id' => $service->id,
+            'harga' => 20000,
+            'status_id' => $statusDiproses->id,
+            'estimasi_selesai' => now()->addDay(),
+        ]);
+
+        $this->withoutVite()
+            ->actingAsFirebase($kasir)
+            ->post('/dashboard/pesanan', [
+                'id' => $order->id,
+                'status' => Order::STATUS_DIANTAR,
+                'kurir_id' => $kurirId,
+                'estimasi_antar' => CarbonImmutable::now('Asia/Makassar')->addHours(2)->format('Y-m-d\TH:i'),
+            ])
+            ->assertSessionHasErrors('status');
+
+        $this->assertSame(Order::STATUS_DIPROSES, $order->fresh()->status);
+    }
+
+    public function test_admin_can_export_filtered_orders_report_as_excel_and_kasir_is_forbidden(): void
+    {
+        $admin = $this->createStaff(User::ROLE_ADMIN, 'admin-export');
+        $kasir = $this->createStaff(User::ROLE_KASIR, 'kasir-export');
+        $service = Service::create(['nama' => 'Deep Clean', 'harga' => 45000, 'estimasi_hari' => 3, 'aktif' => true]);
+        $statusSelesai = WorkStatus::create(['nama' => 'Selesai', 'urutan' => 4]);
+
+        $customerIn = Customer::create([
+            'kode_unik' => 'CSTEXP01',
+            'nama' => 'Rani',
+            'no_telepon' => '081299988877',
+        ]);
+        $customerOut = Customer::create([
+            'kode_unik' => 'CSTEXP02',
+            'nama' => 'Tono',
+            'no_telepon' => '081200011122',
+        ]);
+
+        $insideDate = CarbonImmutable::create(2026, 11, 12, 10, 0, 0, 'Asia/Makassar');
+        $outsideDate = CarbonImmutable::create(2026, 11, 1, 10, 0, 0, 'Asia/Makassar');
+
+        $orderInside = Order::buatDenganNomorUnik($customerIn, [
+            'sumber' => Order::SUMBER_ONLINE,
+            'status' => Order::STATUS_SELESAI,
+            'metode_serah_terima' => 'antar',
+            'nama_pemesan' => 'Rani',
+            'no_telepon_pemesan' => '081299988877',
+            'tanggal_masuk' => $insideDate->setTimezone(config('app.timezone')),
+            'dibuat_oleh' => $admin->id,
+        ]);
+        $orderInside->items()->create([
+            'service_id' => $service->id,
+            'harga' => 45000,
+            'status_id' => $statusSelesai->id,
+            'estimasi_selesai' => $insideDate->addDays(2)->setTimezone(config('app.timezone')),
+            'tanggal_selesai' => $insideDate->addDay()->setTimezone(config('app.timezone')),
+        ]);
+
+        $orderOutside = Order::buatDenganNomorUnik($customerOut, [
+            'sumber' => Order::SUMBER_TOKO,
+            'status' => Order::STATUS_SELESAI,
+            'metode_serah_terima' => 'ambil',
+            'nama_pemesan' => 'Tono',
+            'no_telepon_pemesan' => '081200011122',
+            'tanggal_masuk' => $outsideDate->setTimezone(config('app.timezone')),
+            'dibuat_oleh' => $admin->id,
+        ]);
+        $orderOutside->items()->create([
+            'service_id' => $service->id,
+            'harga' => 45000,
+            'status_id' => $statusSelesai->id,
+            'estimasi_selesai' => $outsideDate->addDays(2)->setTimezone(config('app.timezone')),
+            'tanggal_selesai' => $outsideDate->addDay()->setTimezone(config('app.timezone')),
+        ]);
+
+        $this->withoutVite()
+            ->actingAsFirebase($kasir)
+            ->get('/laporan/pesanan/export?mulai=2026-11-10&akhir=2026-11-15')
+            ->assertForbidden();
+
+        $this->actingAsFirebase($admin)
+            ->get('/laporan/pesanan/export?mulai=2026-11-15&akhir=2026-11-10')
+            ->assertSessionHasErrors('akhir');
+
+        $response = $this->actingAsFirebase($admin)
+            ->get('/laporan/pesanan/export?mulai=2026-11-10&akhir=2026-11-15');
+
+        $response->assertOk()
+            ->assertDownload('laporan-pesanan-2026-11-10-sd-2026-11-15.xlsx');
+
+        $this->assertStringContainsString(
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            (string) $response->headers->get('content-type'),
+        );
+
+        $file = $response->getFile();
+        $filePath = $file->getPathname();
+
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($filePath) === true);
+        $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+
+        if (is_file($filePath)) {
+            @unlink($filePath);
+        }
+
+        $this->assertIsString($sheetXml);
+        $this->assertStringContainsString($orderInside->nomor_pesanan, $sheetXml);
+        $this->assertStringContainsString('Rani', $sheetXml);
+        $this->assertStringContainsString('081299988877', $sheetXml);
+        $this->assertStringContainsString('Deep Clean', $sheetXml);
+        $this->assertStringNotContainsString($orderOutside->nomor_pesanan, $sheetXml);
+        $this->assertStringNotContainsString('081200011122', $sheetXml);
     }
 }

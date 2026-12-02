@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import logo from '@/assets/WIRESHOES.png';
 
-defineProps({
+const props = defineProps({
     menu: { type: Object, required: true },
     bagian: { type: String, required: true },
 });
@@ -11,7 +11,21 @@ defineProps({
 const page = usePage();
 const user = computed(() => page.props.auth?.user);
 const initial = computed(() => user.value?.name?.trim().charAt(0).toUpperCase() || 'W');
-const role = computed(() => ({ admin: 'Admin', kasir: 'Kasir' })[user.value?.role]);
+const role = computed(() => ({
+    admin: 'Admin',
+    kasir: 'Kasir',
+    teknisi: 'Teknisi Pusat',
+    kurir: 'Kurir',
+})[user.value?.role]);
+const branchName = computed(() => user.value?.branch?.nama ?? null);
+const homeUrl = computed(() => {
+    if (props.menu.ringkasan) return route('dashboard');
+    if (props.menu.teknisi) return route('staff.teknisi');
+    if (props.menu.kurir) return route('staff.kurir');
+
+    return '/';
+});
+
 const mobileOpen = ref(false);
 const desktopCollapsed = ref(false);
 const profileMenu = ref(null);
@@ -20,6 +34,8 @@ const query = ref('');
 const icons = {
     ringkasan: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     pesanan: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
+    teknisi: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z',
+    kurir: 'M1 3h15v13H1zM16 8h4l3 3v5h-7V8zM5.5 18.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18.5 18.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
     voucher: 'M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM14 6v2m0 3v2m0 3v2',
     pelanggan: 'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM20 21v-2a4 4 0 0 0-3-4m0-12a4 4 0 0 1 0 8',
     layanan: 'M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-5 0v6',
@@ -46,7 +62,7 @@ function closeProfile() {
             class="fixed inset-y-0 left-0 z-40 w-64 shrink-0 overflow-y-auto border-r border-slate-200 bg-white px-4 lg:sticky lg:top-0 lg:h-dvh"
             :class="[mobileOpen ? 'block' : 'hidden', desktopCollapsed ? 'lg:hidden' : 'lg:block']">
             <div class="flex h-[76px] items-center justify-between px-3">
-                <Link :href="route('dashboard')" @click="mobileOpen = false">
+                <Link :href="homeUrl" @click="mobileOpen = false">
                     <img :src="logo" alt="WireShoes" class="h-7 w-auto object-contain" />
                 </Link>
                 <button type="button" aria-label="Tutup menu"
@@ -90,7 +106,7 @@ function closeProfile() {
                         </svg>
                     </button>
 
-                    <Link :href="route('dashboard')" class="sm:hidden">
+                    <Link :href="homeUrl" class="sm:hidden">
                         <img :src="logo" alt="WireShoes" class="h-5 w-auto object-contain" />
                     </Link>
 
@@ -120,7 +136,9 @@ function closeProfile() {
                             </span>
                             <span class="hidden text-left sm:block">
                                 <span class="block max-w-36 truncate font-semibold">{{ user?.name }}</span>
-                                <span v-if="role" class="block text-xs text-slate-500">{{ role }}</span>
+                                <span v-if="role" class="block text-xs text-slate-500">
+                                    {{ role }}<template v-if="branchName"> · {{ branchName }}</template>
+                                </span>
                             </span>
                             <span class="mt-[-4px] size-1.5 rotate-45 border-b border-r border-slate-500" aria-hidden="true" />
                         </summary>

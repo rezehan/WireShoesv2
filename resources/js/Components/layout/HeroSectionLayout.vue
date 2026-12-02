@@ -24,7 +24,7 @@ const actionRoute = computed(() => {
             </h1>
             <p class="text-slate-500 text-base sm:text-lg mb-8 leading-relaxed">
                 Bersama <span class="font-anton text-slate-700">WIRESHOES</span>, rawat dan perbaiki sepatu kesayanganmu
-                secara profesional—pesan layanan dengan mudah, pantau progres pengerjaan, hingga serah terima tepat
+                secara profesional; pesan layanan dengan mudah, pantau progres pengerjaan, hingga serah terima tepat
                 waktu.
             </p>
             <div class="flex flex-col sm:flex-row justify-center lg:justify-start gap-4">
