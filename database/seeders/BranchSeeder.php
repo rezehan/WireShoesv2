@@ -4,40 +4,50 @@ namespace Database\Seeders;
 
 use App\Models\Branch;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class BranchSeeder extends Seeder
 {
     public function run(): void
     {
-        $branches = [
-            [
-                'kode' => 'PUSAT-PTR',
-                'nama' => 'Pusat Pettarani',
-                'alamat' => 'Jl. A. P. Pettarani No. 1, Makassar',
-                'is_pusat' => true,
-                'aktif' => true,
-            ],
-            [
-                'kode' => 'CBG-PNK',
-                'nama' => 'Cabang Panakkukang',
-                'alamat' => 'Jl. Boulevard Panakkukang No. 12, Makassar',
-                'is_pusat' => false,
-                'aktif' => true,
-            ],
-            [
-                'kode' => 'CBG-HDS',
-                'nama' => 'Cabang Hertasning',
-                'alamat' => 'Jl. Hertasning Baru No. 8, Makassar',
-                'is_pusat' => false,
-                'aktif' => true,
-            ],
-        ];
-
-        foreach ($branches as $branch) {
-            Branch::firstOrCreate(
-                ['kode' => $branch['kode']],
-                $branch,
+        DB::transaction(function (): void {
+            Branch::updateOrCreate(
+                ['kode' => 'PUSAT-PTR'],
+                [
+                    'nama' => 'Cabang Pettarani',
+                    'alamat' => 'Jl. Pettarani 2',
+                    'is_pusat' => true,
+                    'aktif' => true,
+                ],
             );
-        }
+
+            $mallengkeri = Branch::updateOrCreate(
+                ['kode' => 'CBG-MLK'],
+                [
+                    'nama' => 'Cabang Mallengkeri',
+                    'alamat' => 'Jl. Mallengkeri Raya',
+                    'is_pusat' => false,
+                    'aktif' => true,
+                ],
+            );
+
+            $legacyIds = Branch::query()
+                ->whereIn('kode', ['CBG-PNK', 'CBG-HDS'])
+                ->pluck('id');
+
+            if ($legacyIds->isNotEmpty()) {
+                DB::table('users')
+                    ->whereIn('branch_id', $legacyIds)
+                    ->update(['branch_id' => $mallengkeri->id]);
+
+                DB::table('orders')
+                    ->whereIn('branch_id', $legacyIds)
+                    ->update(['branch_id' => $mallengkeri->id]);
+
+                Branch::query()
+                    ->whereIn('id', $legacyIds)
+                    ->delete();
+            }
+        });
     }
 }

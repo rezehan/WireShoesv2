@@ -21,7 +21,7 @@ class MultiTreatmentOrderTest extends TestCase
     public function test_kasir_can_create_multi_shoe_multi_treatment_store_order(): void
     {
         $this->seed(BranchSeeder::class);
-        $cabang = Branch::where('kode', 'CBG-PNK')->firstOrFail();
+        $cabang = Branch::where('kode', 'CBG-MLK')->firstOrFail();
 
         $kasir = User::factory()->create([
             'role' => User::ROLE_KASIR,
@@ -91,7 +91,7 @@ class MultiTreatmentOrderTest extends TestCase
     public function test_customer_can_place_multi_shoe_multi_treatment_online_order(): void
     {
         $this->seed(BranchSeeder::class);
-        $cabang = Branch::where('kode', 'CBG-HDS')->firstOrFail();
+        $cabang = Branch::where('kode', 'CBG-MLK')->firstOrFail();
 
         $pelanggan = User::factory()->create([
             'role' => User::ROLE_PELANGGAN,
@@ -105,7 +105,7 @@ class MultiTreatmentOrderTest extends TestCase
             ->actingAsFirebase($pelanggan)
             ->post('/layanan/pesanan', [
                 'nama' => 'Fajar',
-                'alamat' => 'Jl. Hertasning 22',
+                'alamat' => 'Jl. Mallengkeri Raya 22',
                 'no_telepon' => '08123456702',
                 'branch_id' => $cabang->id,
                 'metode_serah_terima' => 'antar',

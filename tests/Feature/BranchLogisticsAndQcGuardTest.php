@@ -23,10 +23,18 @@ class BranchLogisticsAndQcGuardTest extends TestCase
 
         $this->assertDatabaseHas('branches', [
             'kode' => 'PUSAT-PTR',
-            'nama' => 'Pusat Pettarani',
+            'nama' => 'Cabang Pettarani',
+            'alamat' => 'Jl. Pettarani 2',
             'is_pusat' => true,
         ]);
-        $this->assertGreaterThanOrEqual(2, Branch::cabang()->count());
+        $this->assertDatabaseHas('branches', [
+            'kode' => 'CBG-MLK',
+            'nama' => 'Cabang Mallengkeri',
+            'alamat' => 'Jl. Mallengkeri Raya',
+            'is_pusat' => false,
+        ]);
+        $this->assertSame(2, Branch::count());
+        $this->assertSame(1, Branch::cabang()->count());
     }
 
     public function test_qc_guard_blocks_shipping_or_completing_while_any_treatment_is_unfinished(): void
