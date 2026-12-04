@@ -11,6 +11,7 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\BranchSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class BranchLogisticsAndQcGuardTest extends TestCase
@@ -33,8 +34,14 @@ class BranchLogisticsAndQcGuardTest extends TestCase
             'alamat' => 'Jl. Mallengkeri Raya',
             'is_pusat' => false,
         ]);
-        $this->assertSame(2, Branch::count());
-        $this->assertSame(1, Branch::cabang()->count());
+        $this->assertDatabaseHas('branches', [
+            'kode' => 'CBG-PRT',
+            'nama' => 'Cabang Perintis',
+            'alamat' => 'Jl. Perintis 2',
+            'is_pusat' => false,
+        ]);
+        $this->assertSame(3, Branch::count());
+        $this->assertSame(2, Branch::cabang()->count());
     }
 
     public function test_qc_guard_blocks_shipping_or_completing_while_any_treatment_is_unfinished(): void
@@ -241,5 +248,100 @@ class BranchLogisticsAndQcGuardTest extends TestCase
             'order_id' => $order->id,
             'posisi_barang' => Order::POSISI_MENUJU_CABANG,
         ])->assertSessionHasErrors('posisi_barang');
+    }
+
+    public function test_completing_order_syncs_posisi_barang_and_customer_view_hides_stale_internal_position(): void
+    {
+        $this->seed(BranchSeeder::class);
+        $cabang = Branch::cabang()->firstOrFail();
+
+        $pelanggan = User::factory()->create([
+            'role' => User::ROLE_PELANGGAN,
+            'firebase_uid' => 'cust-sync-pos-1',
+        ]);
+        $kasir = User::factory()->create([
+            'role' => User::ROLE_KASIR,
+            'firebase_uid' => 'kasir-sync-pos-1',
+            'branch_id' => $cabang->id,
+        ]);
+        $service = Service::create(['nama' => 'Cuci', 'harga' => 20000, 'estimasi_hari' => 2, 'aktif' => true]);
+
+        $this->withoutVite()->actingAsFirebase($pelanggan);
+
+        $this->post('/layanan/pesanan', [
+            'nama' => 'Sinta',
+            'alamat' => 'Jl. Mallengkeri 5',
+            'no_telepon' => '08123456789',
+            'branch_id' => $cabang->id,
+            'metode_serah_terima' => 'ambil',
+            'sepatu' => [
+                [
+                    'label_sepatu' => 'Adidas Campus',
+                    'service_ids' => [$service->id],
+                ],
+            ],
+        ])->assertRedirect('/layanan');
+
+        $order = Order::with('items')->sole();
+        $item = $order->items->sole();
+
+        // While status is dipesan, customer view should not show "Di Cabang – Menunggu Kurir"
+        $this->get('/pesanan-saya')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('pesanan.0.status', Order::STATUS_DIPESAN)
+                ->where('pesanan.0.posisi_label', null));
+
+        // Kasir cannot move position before accepting the order
+        $this->actingAsFirebase($kasir)
+            ->post('/dashboard/pesanan/posisi', [
+                'order_id' => $order->id,
+                'posisi_barang' => Order::POSISI_MENUJU_PUSAT,
+            ])
+            ->assertSessionHasErrors('posisi_barang');
+
+        // Kasir accepts order & completes item, then completes order without manually stepping posisi_barang
+        $this->post('/dashboard/pesanan', [
+            'id' => $order->id,
+            'status' => Order::STATUS_DIPROSES,
+            'estimasi_selesai' => CarbonImmutable::now('Asia/Makassar')->addDays(2)->format('Y-m-d\TH:i'),
+            'harga_item_'.$item->id => 20000,
+        ])->assertRedirect();
+
+        $this->post('/dashboard/pesanan/item-status', [
+            'order_item_id' => $item->id,
+            'status_pengerjaan' => OrderItem::STATUS_SELESAI,
+        ])->assertRedirect();
+
+        // Complete order (ready for pickup, not handed over yet)
+        $this->post('/dashboard/pesanan', [
+            'id' => $order->id,
+            'status' => Order::STATUS_SELESAI,
+        ])->assertRedirect();
+
+        $order->refresh();
+        $this->assertSame(Order::POSISI_DI_CABANG_SIAP, $order->posisi_barang);
+        $this->assertDatabaseHas('order_location_logs', [
+            'order_id' => $order->id,
+            'posisi_ke' => Order::POSISI_DI_CABANG_SIAP,
+            'aksi' => 'pesanan_selesai',
+        ]);
+
+        // Customer sees "Tiba di Cabang – Siap Diambil" while waiting for pickup
+        $this->actingAsFirebase($pelanggan)
+            ->get('/pesanan-saya')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('pesanan.0.status', Order::STATUS_SELESAI)
+                ->where('pesanan.0.posisi_label', 'Tiba di Cabang – Siap Diambil'));
+
+        // Once handed over (diambil), customer view hides internal logistics badge
+        $order->update(['diambil_pada' => now(), 'diambil_oleh' => $kasir->id]);
+
+        $this->get('/pesanan-saya')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('pesanan.0.status', Order::STATUS_SELESAI)
+                ->where('pesanan.0.posisi_label', null));
     }
 }

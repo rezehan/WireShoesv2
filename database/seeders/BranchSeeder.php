@@ -31,6 +31,16 @@ class BranchSeeder extends Seeder
                 ],
             );
 
+            Branch::updateOrCreate(
+                ['kode' => 'CBG-PRT'],
+                [
+                    'nama' => 'Cabang Perintis',
+                    'alamat' => 'Jl. Perintis 2',
+                    'is_pusat' => false,
+                    'aktif' => true,
+                ],
+            );
+
             $legacyIds = Branch::query()
                 ->whereIn('kode', ['CBG-PNK', 'CBG-HDS'])
                 ->pluck('id');

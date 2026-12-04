@@ -25,7 +25,7 @@ class CourierController extends StaffController
         $filter = $data['filter'] ?? 'semua';
         $q = trim((string) ($data['q'] ?? ''));
 
-        $activeStatuses = [Order::STATUS_DIPESAN, Order::STATUS_DIPROSES, Order::STATUS_DIANTAR];
+        $activeStatuses = [Order::STATUS_DIPROSES];
         $sekarangWita = CarbonImmutable::now(self::TZ);
         $batasEnamJam = $sekarangWita->addHours(self::BATAS_MENDEKATI_DEADLINE_JAM);
 
@@ -45,6 +45,9 @@ class CourierController extends StaffController
                 Order::POSISI_DI_PUSAT,
                 Order::POSISI_MENUJU_CABANG,
             ])
+            ->where(fn ($query) => $query
+                ->whereNull('branch_id')
+                ->orWhereHas('branch', fn ($branch) => $branch->where('is_pusat', false)))
             ->when($q !== '', fn ($query) => $query->where('nomor_pesanan', $q))
             ->get()
             ->map(function (Order $order) use ($sekarangWita, $batasEnamJam): array {

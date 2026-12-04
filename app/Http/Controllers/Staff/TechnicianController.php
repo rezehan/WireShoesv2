@@ -25,7 +25,7 @@ class TechnicianController extends StaffController
         $filter = $data['filter'] ?? 'semua';
         $q = trim((string) ($data['q'] ?? ''));
 
-        $activeStatuses = [Order::STATUS_DIPESAN, Order::STATUS_DIPROSES, Order::STATUS_DIANTAR];
+        $activeStatuses = [Order::STATUS_DIPROSES];
         $sekarangWita = CarbonImmutable::now(self::TZ);
         $batasEnamJam = $sekarangWita->addHours(self::BATAS_MENDEKATI_DEADLINE_JAM);
 
@@ -76,6 +76,7 @@ class TechnicianController extends StaffController
                     'nomor_pesanan' => $order->nomor_pesanan,
                     'pelanggan' => $order->nama_pemesan ?: ($order->customer?->nama ?? 'Pelanggan'),
                     'cabang' => $order->branch?->nama ?? 'Tanpa cabang',
+                    'cabang_is_pusat' => (bool) $order->branch?->is_pusat,
                     'status' => $order->status,
                     'status_label' => Order::labelStatus($order->status),
                     'posisi_barang' => $order->posisi_barang,

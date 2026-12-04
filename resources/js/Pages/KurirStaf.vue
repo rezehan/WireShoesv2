@@ -2,6 +2,7 @@
 import { reactive, ref } from 'vue';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import AdminLayout from '@/Components/layout/AdminLayout.vue';
+import { useSweetAlert } from '@/composables/useSweetAlert';
 
 defineOptions({ inheritAttrs: false });
 
@@ -17,6 +18,7 @@ const props = defineProps({
 });
 
 const page = usePage();
+const { confirmAction } = useSweetAlert();
 const searchQuery = ref(props.q ?? '');
 const notesByOrder = reactive({});
 
@@ -91,9 +93,18 @@ function nextActionFor(order) {
     }
 }
 
-function confirmHandover(order) {
+async function confirmHandover(order) {
     const action = nextActionFor(order);
     if (!action || action.disabled || positionForm.processing) return;
+
+    const ok = await confirmAction({
+        title: `${action.label}?`,
+        message: `Konfirmasi serah terima untuk pesanan #${order.nomor_pesanan} (${order.cabang}).`,
+        type: 'warning',
+        confirmText: 'Ya, Konfirmasi',
+        confirmVariant: action.posisi_barang === 'di_cabang_siap' ? 'emerald' : 'indigo',
+    });
+    if (!ok) return;
 
     positionForm.order_id = order.id;
     positionForm.posisi_barang = action.posisi_barang;

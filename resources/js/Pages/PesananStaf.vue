@@ -5,6 +5,7 @@ import AdminLayout from '@/Components/layout/AdminLayout.vue';
 import DashboardForm from '@/Components/layout/DashboardForm.vue';
 import DashboardTable from '@/Components/layout/DashboardTable.vue';
 import StoreOrderForm from '@/Components/staff/StoreOrderForm.vue';
+import { useSweetAlert } from '@/composables/useSweetAlert';
 
 defineOptions({ inheritAttrs: false });
 
@@ -36,6 +37,7 @@ const props = defineProps({
 });
 
 const page = usePage();
+const { confirmAction } = useSweetAlert();
 const showStoreForm = ref(false);
 const expandedLogs = reactive({});
 const itemEdits = reactive({});
@@ -205,7 +207,7 @@ function applyQuickFilter(key) {
         .map(({ name, value }) => [name, value]));
 
     router.get(route('staff.pesanan'), {
-        tab: props.tab === 'riwayat' ? 'aktif' : (props.tab ?? 'aktif'),
+        tab: 'aktif',
         ...currentParams,
         ...(key !== 'semua' ? { filter_cepat: key } : {}),
     });
@@ -232,8 +234,17 @@ function submitItemStatus(itemId) {
     });
 }
 
-function submitPosition(action) {
+async function submitPosition(action) {
     if (!props.urls?.posisi || !props.orderInfo || positionForm.processing) return;
+
+    const ok = await confirmAction({
+        title: `${action.label}?`,
+        message: `Pesanan #${props.orderInfo.nomor_pesanan} akan diperbarui status posisinya.`,
+        type: 'warning',
+        confirmText: 'Ya, Konfirmasi',
+        confirmVariant: action.posisi_barang === 'di_cabang_siap' ? 'emerald' : 'indigo',
+    });
+    if (!ok) return;
 
     positionForm.order_id = props.orderInfo.id;
     positionForm.posisi_barang = action.posisi_barang;
@@ -259,8 +270,17 @@ function toggleReturItem(itemId) {
     }
 }
 
-function submitRetur() {
+async function submitRetur() {
     if (!props.urls?.retur || !props.orderInfo || returForm.processing) return;
+
+    const ok = await confirmAction({
+        title: 'Kembalikan ke Pusat (Retur)?',
+        message: `Pesanan #${props.orderInfo.nomor_pesanan} akan dikembalikan ke Pusat Pettarani dan status treatment terpilih dibuka kembali menjadi Retur.`,
+        type: 'warning',
+        confirmText: 'Ya, Kembalikan ke Pusat',
+        confirmVariant: 'red',
+    });
+    if (!ok) return;
 
     returForm.order_id = props.orderInfo.id;
     returForm.post(props.urls.retur, {
@@ -298,10 +318,10 @@ function submitRetur() {
                     {{ pesan }}
                 </p>
 
-                <p v-if="page.props.errors?.status || page.props.errors?.posisi_barang || page.props.errors?.order_id"
+                <p v-if="page.props.errors?.status || page.props.errors?.order_id || (page.props.errors?.posisi_barang && !positionForm.errors.posisi_barang)"
                     role="alert"
                     class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
-                    {{ page.props.errors.status || page.props.errors.posisi_barang || page.props.errors.order_id }}
+                    {{ page.props.errors.status || page.props.errors.order_id || page.props.errors.posisi_barang }}
                 </p>
 
                 <section v-if="!detail && storeOrderOptions && showStoreForm"
@@ -557,6 +577,11 @@ function submitRetur() {
                             <span>{{ step.label }}</span>
                         </li>
                     </ol>
+
+                    <p v-if="orderInfo.status === 'dipesan'"
+                        class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
+                        Terima pesanan terlebih dahulu melalui form <strong>Terima pesanan</strong> di bawah sebelum memindahkan posisi barang atau memperbarui status treatment.
+                    </p>
 
                     <div v-if="posisiActions.length" class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                         <h3 class="mb-3 text-sm font-semibold text-slate-900">Konfirmasi Serah Terima &amp; Perpindahan</h3>

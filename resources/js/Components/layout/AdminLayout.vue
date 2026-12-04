@@ -1,7 +1,9 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import logo from '@/assets/WIRESHOES.png';
+import SweetAlertModal from '@/Components/ui/SweetAlertModal.vue';
+import { useSweetAlert } from '@/composables/useSweetAlert';
 
 const props = defineProps({
     menu: { type: Object, required: true },
@@ -9,6 +11,35 @@ const props = defineProps({
 });
 
 const page = usePage();
+const { notifySuccessOnce, showError, isPartialWithout } = useSweetAlert();
+let removeSuccessListener = null;
+let removeErrorListener = null;
+
+onMounted(() => {
+    notifySuccessOnce(page.props.pesan, 'Berhasil!');
+
+    removeSuccessListener = router.on('success', (event) => {
+        if (isPartialWithout('pesan')) return;
+
+        notifySuccessOnce(event.detail?.page?.props?.pesan, 'Berhasil!');
+    });
+
+    removeErrorListener = router.on('error', (event) => {
+        const errors = event.detail?.errors ?? {};
+        const errorKey = ['posisi_barang', 'status', 'status_pengerjaan', 'order_id', 'item_ids', 'alasan']
+            .find((key) => Boolean(errors[key]));
+
+        if (errorKey) {
+            showError(errors[errorKey], 'Tidak Dapat Diproses');
+        }
+    });
+});
+
+onUnmounted(() => {
+    removeSuccessListener?.();
+    removeErrorListener?.();
+});
+
 const user = computed(() => page.props.auth?.user);
 const initial = computed(() => user.value?.name?.trim().charAt(0).toUpperCase() || 'W');
 const role = computed(() => ({
@@ -162,5 +193,7 @@ function closeProfile() {
                 <slot />
             </main>
         </div>
+
+        <SweetAlertModal />
     </div>
 </template>

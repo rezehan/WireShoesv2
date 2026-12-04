@@ -248,7 +248,7 @@ class OrderController extends StaffController
             'urut' => $urut,
             'quickFilters' => $quickFilters,
             'storeOrderOptions' => $storeOrderOptions,
-            'forms' => $tab !== 'riwayat' ? [$this->formPesananToko()] : [],
+            'forms' => [],
             ...$this->daftarPesanan(
                 $orders->paginate(15),
                 array_filter($context, fn ($value) => $value !== ''),
@@ -547,8 +547,25 @@ class OrderController extends StaffController
                 $o->diambil_oleh = $request->user()->id;
             }
 
+            $posisiSebelumnya = null;
+
+            if (($status === Order::STATUS_SELESAI || $serah !== null) && $o->posisi_barang !== Order::POSISI_DI_CABANG_SIAP) {
+                $posisiSebelumnya = $o->posisi_barang ?: Order::POSISI_DI_CABANG_MASUK;
+                $o->posisi_barang = Order::POSISI_DI_CABANG_SIAP;
+            }
+
             $o->status = $status;
             $o->save();
+
+            if ($posisiSebelumnya !== null) {
+                $o->locationLogs()->create([
+                    'posisi_dari' => $posisiSebelumnya,
+                    'posisi_ke' => Order::POSISI_DI_CABANG_SIAP,
+                    'aksi' => 'pesanan_selesai',
+                    'dilakukan_oleh' => $request->user()->id,
+                    'catatan' => 'Otomatis diperbarui saat pesanan selesai.',
+                ]);
+            }
         }, attempts: 3);
 
         return $this->redirectSaved('pesanan', ['id' => $data['id']]);
@@ -646,7 +663,7 @@ class OrderController extends StaffController
 
         DB::transaction(function () use ($data, $request): void {
             $user = $request->user();
-            $order = Order::query()->lockForUpdate()->findOrFail($data['order_id']);
+            $order = Order::query()->with('branch:id,is_pusat')->lockForUpdate()->findOrFail($data['order_id']);
             $posisiDari = $order->posisi_barang ?: Order::POSISI_DI_CABANG_MASUK;
             $posisiKe = $data['posisi_barang'];
 
@@ -658,6 +675,12 @@ class OrderController extends StaffController
                 'Posisi barang tidak dapat diubah untuk pesanan yang sudah selesai diserahkan atau dibatalkan.',
             );
 
+            $this->pastikan(
+                $order->status !== Order::STATUS_DIPESAN,
+                'posisi_barang',
+                'Terima pesanan terlebih dahulu sebelum memindahkan posisi barang.',
+            );
+
             $allowedNext = self::POSISI_TRANSISI[$posisiDari] ?? [];
 
             $this->pastikan(
@@ -667,10 +690,16 @@ class OrderController extends StaffController
             );
 
             if ($user->isTeknisi()) {
+                $allowedTeknisiTargets = [Order::POSISI_DI_PUSAT, Order::POSISI_MENUJU_CABANG];
+
+                if ($order->branch?->is_pusat) {
+                    $allowedTeknisiTargets[] = Order::POSISI_DI_CABANG_SIAP;
+                }
+
                 $this->pastikan(
-                    in_array($posisiKe, [Order::POSISI_DI_PUSAT, Order::POSISI_MENUJU_CABANG], true),
+                    in_array($posisiKe, $allowedTeknisiTargets, true),
                     'posisi_barang',
-                    'Teknisi hanya dapat mengonfirmasi barang tiba di pusat atau kirim ke cabang.',
+                    'Teknisi hanya dapat mengonfirmasi barang tiba di pusat, kirim ke cabang, atau siap diambil untuk pesanan cabang pusat.',
                 );
             }
 
@@ -840,26 +869,6 @@ class OrderController extends StaffController
     }
 
     /**
-     * @return array{judul: string, url: string, fields: array<int, array<string, mixed>>}
-     */
-    private function formPesananToko(): array
-    {
-        $layanan = Service::aktif()->orderBy('nama')->get()->mapWithKeys(
-            fn (Service $service) => [
-                $service->id => $service->nama.' · mulai '.$this->rupiah($service->hargaMinimum()),
-            ],
-        )->all();
-
-        return $this->form('Buat pesanan toko', route('staff.pesanan-toko.store'), [
-            $this->field('nama', 'Nama pelanggan', ''),
-            $this->field('no_telepon', 'Nomor HP', '', 'tel'),
-            $this->field('alamat', 'Alamat', ''),
-            $this->field('service_id', 'Layanan', '', 'select', ['' => 'Pilih layanan'] + $layanan),
-            $this->field('catatan', 'Catatan kondisi sepatu', ''),
-        ]);
-    }
-
-    /**
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
@@ -1008,7 +1017,7 @@ class OrderController extends StaffController
                 'cabang_is_pusat' => (bool) $pesanan->branch?->is_pusat,
                 'semua_selesai' => $pesanan->items->isNotEmpty() && $belumSelesai->isEmpty(),
                 'belum_selesai_summary' => $pesanan->unfinishedItemsSummary(),
-                'bisa_kelola_operasional' => $canManageOps,
+                'bisa_kelola_operasional' => $canManageOps && $pesanan->status !== Order::STATUS_DIPESAN,
                 'bisa_update_treatment' => $canManageOps && $pesanan->status !== Order::STATUS_DIPESAN,
                 'bisa_retur' => $canManageOps && in_array($posisiBarang, [
                     Order::POSISI_DI_CABANG_SIAP,

@@ -69,6 +69,14 @@ class CustomerOrderController extends Controller
                 })
                 ->values();
 
+            $posisiLabel = match (true) {
+                $order->status === Order::STATUS_DIPROSES => Order::labelPosisi($order->posisi_barang),
+                $order->status === Order::STATUS_SELESAI
+                    && $order->diambil_pada === null
+                    && $order->diantar_pada === null => Order::labelPosisi(Order::POSISI_DI_CABANG_SIAP),
+                default => null,
+            };
+
             return [
                 'id' => $order->id,
                 'nomor' => $order->nomor_pesanan,
@@ -76,7 +84,7 @@ class CustomerOrderController extends Controller
                 'sepatu' => $sepatu,
                 'cabang' => $order->branch?->nama,
                 'posisi_barang' => $order->posisi_barang,
-                'posisi_label' => Order::labelPosisi($order->posisi_barang),
+                'posisi_label' => $posisiLabel,
                 'status' => $order->status,
                 'subtotal' => $subtotal,
                 'potongan_voucher' => $potongan,

@@ -2,6 +2,7 @@
 import { reactive, ref } from 'vue';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import AdminLayout from '@/Components/layout/AdminLayout.vue';
+import { useSweetAlert } from '@/composables/useSweetAlert';
 
 defineOptions({ inheritAttrs: false });
 
@@ -17,6 +18,7 @@ const props = defineProps({
 });
 
 const page = usePage();
+const { confirmAction } = useSweetAlert();
 const searchQuery = ref(props.q ?? '');
 const notesByItem = reactive({});
 const activeItemId = ref(null);
@@ -84,8 +86,25 @@ function setTreatmentStatus(itemId, statusPengerjaan) {
     });
 }
 
-function confirmPosition(orderId, posisiBarang, aksi) {
+async function confirmPosition(orderId, posisiBarang, aksi) {
     if (positionForm.processing) return;
+
+    const order = props.orders.find((item) => item.id === orderId);
+    const labelMap = {
+        di_pusat: 'Konfirmasi Tiba di Pusat?',
+        di_cabang_siap: 'Konfirmasi Siap Diambil (Pusat)?',
+        menuju_cabang: 'Konfirmasi Kirim ke Cabang?',
+    };
+    const ok = await confirmAction({
+        title: labelMap[posisiBarang] ?? 'Konfirmasi Posisi Barang?',
+        message: order
+            ? `Pesanan #${order.nomor_pesanan} (${order.cabang}) akan diperbarui posisinya.`
+            : 'Posisi barang pesanan ini akan diperbarui.',
+        type: 'warning',
+        confirmText: 'Ya, Konfirmasi',
+        confirmVariant: posisiBarang === 'di_pusat' ? 'indigo' : 'emerald',
+    });
+    if (!ok) return;
 
     activeOrderId.value = orderId;
     positionForm.order_id = orderId;
@@ -98,6 +117,18 @@ function confirmPosition(orderId, posisiBarang, aksi) {
             activeOrderId.value = null;
         },
     });
+}
+
+function latestReturNote(item) {
+    const logs = item.logs ?? [];
+
+    for (let i = logs.length - 1; i >= 0; i -= 1) {
+        if (logs[i]?.catatan) {
+            return logs[i].catatan;
+        }
+    }
+
+    return null;
 }
 </script>
 
@@ -238,6 +269,10 @@ function confirmPosition(orderId, posisiBarang, aksi) {
                                                     · Selesai {{ item.tanggal_selesai }} WITA
                                                 </template>
                                             </p>
+                                            <p v-if="item.status_pengerjaan === 'retur' && latestReturNote(item)"
+                                                class="mt-1.5 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-800">
+                                                {{ latestReturNote(item) }}
+                                            </p>
                                         </div>
 
                                         <div v-if="order.bisa_update_treatment" class="flex flex-wrap items-center gap-2">
@@ -274,10 +309,17 @@ function confirmPosition(orderId, posisiBarang, aksi) {
                         <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
                             <p v-if="order.posisi_barang === 'di_pusat' && !order.siap_kirim"
                                 class="text-xs text-amber-800">
-                                Belum siap dikirim ke cabang: <strong>{{ order.belum_selesai_summary }}</strong>
+                                {{ order.cabang_is_pusat ? 'Belum siap diambil:' : 'Belum siap dikirim ke cabang:' }}
+                                <strong>{{ order.belum_selesai_summary }}</strong>
                             </p>
                             <p v-else class="text-xs text-emerald-800">
-                                {{ order.posisi_barang === 'di_pusat' ? 'Semua treatment selesai. Siap diserahkan ke kurir.' : 'Sedang menuju Pusat Pettarani.' }}
+                                {{
+                                    order.posisi_barang === 'di_pusat'
+                                        ? (order.cabang_is_pusat
+                                            ? 'Semua treatment selesai. Siap ditandai siap diambil di cabang pusat.'
+                                            : 'Semua treatment selesai. Siap diserahkan ke kurir.')
+                                        : 'Sedang menuju Pusat Pettarani.'
+                                }}
                             </p>
 
                             <button
@@ -288,6 +330,16 @@ function confirmPosition(orderId, posisiBarang, aksi) {
                                 @click="confirmPosition(order.id, 'di_pusat', 'tiba_di_pusat')"
                             >
                                 Konfirmasi Tiba di Pusat
+                            </button>
+
+                            <button
+                                v-else-if="order.posisi_barang === 'di_pusat' && order.cabang_is_pusat"
+                                type="button"
+                                :disabled="positionForm.processing || !order.siap_kirim"
+                                class="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                @click="confirmPosition(order.id, 'di_cabang_siap', 'siap_di_pusat')"
+                            >
+                                Konfirmasi Siap Diambil (Pusat)
                             </button>
 
                             <button

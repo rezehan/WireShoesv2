@@ -1,17 +1,49 @@
 <script setup>
-import { computed } from 'vue';
-import { Head, useForm } from '@inertiajs/vue3';
+import { computed, onMounted, onUnmounted } from 'vue';
+import { Head, router, useForm } from '@inertiajs/vue3';
 import Navbar from '@/Components/Navbar.vue';
 import ChatbotWidget from '@/Components/ChatbotWidget.vue';
 import BaseAlert from '@/Components/ui/BaseAlert.vue';
 import BaseButton from '@/Components/ui/BaseButton.vue';
 import BaseInput from '@/Components/ui/BaseInput.vue';
+import SweetAlertModal from '@/Components/ui/SweetAlertModal.vue';
+import { useSweetAlert } from '@/composables/useSweetAlert';
 
 const props = defineProps({
     services: { type: Array, required: true },
     branches: { type: Array, default: () => [] },
     customer: { type: Object, required: true },
     orderNumber: { type: String, default: null },
+});
+
+const { notifySuccessOnce, isPartialWithout } = useSweetAlert();
+let removeSuccessListener = null;
+
+function notifyOrderCreated(orderNumber) {
+    if (!orderNumber) return;
+
+    notifySuccessOnce(
+        'Simpan kode pesanan Anda untuk memantau progres di menu Pesanan Saya.',
+        'Pesanan Berhasil Dibuat!',
+        {
+            detail: `#${orderNumber}`,
+            confirmText: 'Mengerti',
+            confirmVariant: 'emerald',
+        },
+    );
+}
+
+onMounted(() => {
+    notifyOrderCreated(props.orderNumber);
+    removeSuccessListener = router.on('success', (event) => {
+        if (isPartialWithout('orderNumber')) return;
+
+        notifyOrderCreated(event.detail?.page?.props?.orderNumber);
+    });
+});
+
+onUnmounted(() => {
+    removeSuccessListener?.();
 });
 
 function serviceKey(service) {
@@ -408,5 +440,6 @@ function submit() {
         </main>
 
         <ChatbotWidget />
+        <SweetAlertModal />
     </div>
 </template>

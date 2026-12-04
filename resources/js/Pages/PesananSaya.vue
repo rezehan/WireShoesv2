@@ -1,9 +1,11 @@
 <script setup>
-import { computed, reactive, ref } from 'vue';
-import { Head, Link, useForm, usePage, usePoll } from '@inertiajs/vue3';
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
+import { Head, Link, router, useForm, usePage, usePoll } from '@inertiajs/vue3';
 import Navbar from '@/Components/Navbar.vue';
 import ChatbotWidget from '@/Components/ChatbotWidget.vue';
 import Modal from '@/Components/Modal.vue';
+import SweetAlertModal from '@/Components/ui/SweetAlertModal.vue';
+import { useSweetAlert } from '@/composables/useSweetAlert';
 
 const props = defineProps({
     pesanan: { type: Array, required: true },
@@ -18,6 +20,34 @@ usePoll(10000, {
 });
 
 const page = usePage();
+const { notifySuccessOnce, showError, isPartialWithout } = useSweetAlert();
+let removeSuccessListener = null;
+let removeErrorListener = null;
+
+onMounted(() => {
+    notifySuccessOnce(props.pesan, 'Berhasil!');
+
+    removeSuccessListener = router.on('success', (event) => {
+        if (isPartialWithout('pesan')) return;
+
+        notifySuccessOnce(event.detail?.page?.props?.pesan, 'Berhasil!');
+    });
+
+    removeErrorListener = router.on('error', (event) => {
+        const errors = event.detail?.errors ?? {};
+        const errorKey = ['voucher_id', 'order_id'].find((key) => Boolean(errors[key]));
+
+        if (errorKey) {
+            showError(errors[errorKey], 'Tidak Dapat Memakai Voucher');
+        }
+    });
+});
+
+onUnmounted(() => {
+    removeSuccessListener?.();
+    removeErrorListener?.();
+});
+
 const selectedVoucherByOrder = reactive({});
 const activeOrderId = ref(null);
 const isCancelModalOpen = ref(false);
@@ -443,8 +473,18 @@ function petunjuk(order) {
             :closeable="!cancelForm.processing"
             @close="closeCancelModal"
         >
-            <div v-if="cancelTarget" class="p-6">
-                <h2 class="text-lg font-semibold text-slate-900">
+            <div v-if="cancelTarget" class="p-6 text-center sm:p-7">
+                <div
+                    class="mx-auto mb-5 grid size-16 place-items-center rounded-full bg-amber-100 text-amber-600 ring-8 ring-amber-50"
+                    aria-hidden="true"
+                >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round" class="size-8">
+                        <path d="M12 9v4m0 4h.01M10.29 3.86l-7.5 13A2 2 0 0 0 4.5 20h15a2 2 0 0 0 1.71-3.14l-7.5-13a2 2 0 0 0-3.42 0z" />
+                    </svg>
+                </div>
+
+                <h2 class="text-xl font-bold tracking-tight text-slate-900">
                     {{
                         canStillCancel
                             ? `Batalkan pesanan #${cancelTarget.nomor}?`
@@ -452,13 +492,13 @@ function petunjuk(order) {
                     }}
                 </h2>
 
-                <p v-if="canStillCancel" class="mt-2 text-sm text-slate-600">
+                <p v-if="canStillCancel" class="mt-2.5 text-sm leading-relaxed text-slate-600">
                     Pesanan yang sudah dibatalkan tidak dapat diproses kembali. Anda dapat membuat pesanan baru kapan saja melalui menu Layanan.
                 </p>
 
                 <p
                     v-else-if="activeCancelOrder && statuses[activeCancelOrder.status]"
-                    class="mt-2 text-sm text-slate-600"
+                    class="mt-2.5 text-sm leading-relaxed text-slate-600"
                 >
                     Status pesanan saat ini:
                     <strong class="font-semibold text-slate-900">
@@ -469,16 +509,16 @@ function petunjuk(order) {
                 <p
                     v-if="cancelErrorMessage"
                     role="alert"
-                    class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
+                    class="mt-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
                 >
                     {{ cancelErrorMessage }}
                 </p>
 
-                <div class="mt-6 flex justify-end gap-3">
+                <div class="mt-6 flex flex-wrap justify-center gap-3">
                     <button
                         type="button"
                         :disabled="cancelForm.processing"
-                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                        class="min-w-28 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
                         @click="closeCancelModal"
                     >
                         {{ canStillCancel ? 'Kembali' : 'Tutup' }}
@@ -488,15 +528,16 @@ function petunjuk(order) {
                         v-if="canStillCancel"
                         type="button"
                         :disabled="cancelForm.processing"
-                        class="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-800 disabled:opacity-50"
+                        class="min-w-28 rounded-xl bg-red-600 px-6 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-red-700 disabled:opacity-50"
                         @click="confirmCancel"
                     >
-                        {{ cancelForm.processing ? 'Membatalkan…' : 'Ya, batalkan pesanan' }}
+                        {{ cancelForm.processing ? 'Membatalkan…' : 'Ya, Batalkan' }}
                     </button>
                 </div>
             </div>
         </Modal>
 
         <ChatbotWidget />
+        <SweetAlertModal />
     </div>
 </template>

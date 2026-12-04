@@ -103,7 +103,7 @@ class TeamController extends StaffController
             ->orderBy('name')
             ->get(['id', 'name', 'email', 'role', 'branch_id']);
 
-        $branchOptions = ['' => 'Belum ditetapkan'] + Branch::aktif()
+        $branchOptions = ['' => 'Pertahankan cabang saat ini'] + Branch::aktif()
             ->orderByDesc('is_pusat')
             ->orderBy('nama')
             ->pluck('nama', 'id')
@@ -214,7 +214,7 @@ class TeamController extends StaffController
 
             $updates = ['role' => $data['role']];
 
-            if (array_key_exists('branch_id', $data)) {
+            if (! empty($data['branch_id'])) {
                 $updates['branch_id'] = $data['branch_id'];
             }
 

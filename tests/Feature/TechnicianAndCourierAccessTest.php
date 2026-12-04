@@ -268,4 +268,133 @@ class TechnicianAndCourierAccessTest extends TestCase
         $this->get('/teknisi')->assertForbidden();
         $this->get('/kurir')->assertForbidden();
     }
+
+    public function test_unaccepted_orders_and_pusat_orders_are_excluded_from_courier_and_report_credits_all_technicians(): void
+    {
+        $this->seed(BranchSeeder::class);
+        $pusat = Branch::where('is_pusat', true)->firstOrFail();
+        $cabang = Branch::cabang()->firstOrFail();
+
+        $admin = User::factory()->create([
+            'role' => User::ROLE_ADMIN,
+            'firebase_uid' => 'admin-bugfix-1',
+            'branch_id' => $pusat->id,
+        ]);
+        $teknisiUser = User::factory()->create([
+            'name' => 'Teknisi Satu',
+            'role' => User::ROLE_TEKNISI,
+            'firebase_uid' => 'tek-bugfix-1',
+            'branch_id' => $pusat->id,
+        ]);
+        $tek1Id = DB::table('staff_members')->insertGetId([
+            'user_id' => $teknisiUser->id,
+            'nama' => 'Teknisi Satu',
+            'jabatan' => 'teknisi',
+        ]);
+        $tek2Id = DB::table('staff_members')->insertGetId([
+            'nama' => 'Teknisi Dua',
+            'jabatan' => 'teknisi',
+        ]);
+        $kurirUser = User::factory()->create([
+            'name' => 'Kurir Satu',
+            'role' => User::ROLE_KURIR,
+            'firebase_uid' => 'kur-bugfix-1',
+            'branch_id' => $cabang->id,
+        ]);
+        DB::table('staff_members')->insert([
+            'user_id' => $kurirUser->id,
+            'nama' => 'Kurir Satu',
+            'jabatan' => 'kurir',
+        ]);
+
+        $cuci = Service::create(['nama' => 'Cuci', 'harga' => 20000, 'estimasi_hari' => 2, 'aktif' => true]);
+        $repaint = Service::create(['nama' => 'Repaint', 'harga' => 60000, 'estimasi_hari' => 3, 'aktif' => true]);
+        $status = WorkStatus::create(['nama' => 'Diproses', 'urutan' => 2]);
+        $customer = Customer::create(['kode_unik' => 'CSTBUG01', 'nama' => 'Lina', 'no_telepon' => '0812000099']);
+
+        // Unaccepted order (dipesan) should not show in teknisi or kurir
+        Order::buatDenganNomorUnik($customer, [
+            'branch_id' => $cabang->id,
+            'posisi_barang' => Order::POSISI_DI_CABANG_MASUK,
+            'sumber' => Order::SUMBER_ONLINE,
+            'status' => Order::STATUS_DIPESAN,
+            'tanggal_masuk' => now(),
+        ]);
+
+        // Pusat order (diproses, di_pusat) should show in teknisi, NOT in kurir, and teknisi can mark it di_cabang_siap
+        $orderPusat = Order::buatDenganNomorUnik($customer, [
+            'branch_id' => $pusat->id,
+            'posisi_barang' => Order::POSISI_DI_PUSAT,
+            'sumber' => Order::SUMBER_TOKO,
+            'status' => Order::STATUS_DIPROSES,
+            'tanggal_masuk' => now()->subHour(),
+            'diterima_pada' => now()->subMinutes(50),
+        ]);
+        $item1 = $orderPusat->items()->create([
+            'service_id' => $cuci->id,
+            'harga' => 20000,
+            'status_id' => $status->id,
+            'status_pengerjaan' => OrderItem::STATUS_SELESAI,
+            'teknisi_id' => $tek1Id,
+            'estimasi_selesai' => now()->addDay(),
+            'tanggal_selesai' => now(),
+        ]);
+        $item2 = $orderPusat->items()->create([
+            'service_id' => $repaint->id,
+            'harga' => 60000,
+            'status_id' => $status->id,
+            'status_pengerjaan' => OrderItem::STATUS_SELESAI,
+            'teknisi_id' => $tek2Id,
+            'estimasi_selesai' => now()->addDay(),
+            'tanggal_selesai' => now(),
+        ]);
+        $orderPusat->update(['teknisi_id' => $tek1Id]);
+
+        $this->withoutVite()->actingAsFirebase($kurirUser)
+            ->get('/kurir')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('summary.jemput_cabang', 0)
+                ->where('summary.antar_cabang', 0)
+                ->has('orders', 0));
+
+        $this->actingAsFirebase($teknisiUser)
+            ->get('/teknisi')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('orders', 1)
+                ->where('orders.0.cabang_is_pusat', true));
+
+        // Teknisi marks Pusat order ready for pickup (di_cabang_siap) directly
+        $this->post('/dashboard/pesanan/posisi', [
+            'order_id' => $orderPusat->id,
+            'posisi_barang' => Order::POSISI_DI_CABANG_SIAP,
+            'aksi' => 'siap_di_pusat',
+        ])->assertRedirect();
+
+        $this->assertSame(Order::POSISI_DI_CABANG_SIAP, $orderPusat->fresh()->posisi_barang);
+
+        // Complete the order and verify technician report credits both Teknisi Satu and Teknisi Dua
+        $orderPusat->update(['status' => Order::STATUS_SELESAI]);
+
+        $this->actingAsFirebase($admin)
+            ->get('/laporan?tab=teknisi')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('baris', 2)
+                ->where('baris.0.nilai.0', 'Teknisi Dua')
+                ->where('baris.0.nilai.1', 1)
+                ->where('baris.1.nilai.0', 'Teknisi Satu')
+                ->where('baris.1.nilai.1', 1));
+
+        // Updating role in Tim without selecting branch preserves existing branch_id
+        $this->post('/dashboard/akun', [
+            'user_id' => $teknisiUser->id,
+            'role' => User::ROLE_KASIR,
+            'branch_id' => '',
+        ])->assertRedirect(route('staff.tim', ['tab' => 'akun']));
+
+        $this->assertSame(User::ROLE_KASIR, $teknisiUser->fresh()->role);
+        $this->assertSame($pusat->id, $teknisiUser->fresh()->branch_id);
+    }
 }

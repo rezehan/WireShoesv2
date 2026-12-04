@@ -69,14 +69,36 @@ class ReportController extends StaffController
             ];
         }
 
-        if (in_array($tab, ['teknisi', 'kurir'], true)) {
-            $teknisi = $tab === 'teknisi';
-            $aktual = $teknisi ? 'i.siap' : 'o.diantar_pada';
-            $estimasi = $teknisi ? 'i.estimasi' : 'o.estimasi_antar';
+        if ($tab === 'teknisi') {
+            $q = DB::table('order_items as oi')
+                ->join('orders as o', 'o.id', '=', 'oi.order_id')
+                ->join('staff_members as s', 's.id', '=', DB::raw('COALESCE(oi.teknisi_id, o.teknisi_id)'))
+                ->where('o.status', Order::STATUS_SELESAI)
+                ->whereNotNull('oi.tanggal_selesai')
+                ->where('oi.tanggal_selesai', '>=', $from)
+                ->where('oi.tanggal_selesai', '<', $until)
+                ->select('s.nama')
+                ->selectRaw('COUNT(*) as total,
+                    SUM(CASE WHEN oi.estimasi_selesai IS NOT NULL AND oi.tanggal_selesai <= oi.estimasi_selesai THEN 1 ELSE 0 END) as tepat,
+                    SUM(CASE WHEN oi.estimasi_selesai IS NOT NULL AND oi.tanggal_selesai > oi.estimasi_selesai THEN 1 ELSE 0 END) as telat')
+                ->groupBy('s.id', 's.nama')
+                ->orderBy('s.nama')
+                ->orderBy('s.id');
+
+            $tabel = $this->tabel(
+                ['Teknisi', 'Selesai', 'Tepat waktu', 'Terlambat', 'Tanpa estimasi'],
+                $q->paginate(15),
+                fn ($s) => $this->row([$s->nama, $s->total, $s->tepat, $s->telat, $s->total - $s->tepat - $s->telat]),
+            );
+        }
+
+        if ($tab === 'kurir') {
+            $aktual = 'o.diantar_pada';
+            $estimasi = 'o.estimasi_antar';
 
             $q = $periode($this->orders(), $aktual)
                 ->where('o.status', 'selesai')
-                ->join('staff_members as s', 's.id', '=', $teknisi ? 'o.teknisi_id' : 'o.kurir_id')
+                ->join('staff_members as s', 's.id', '=', 'o.kurir_id')
                 ->select('s.nama')
                 ->selectRaw("COUNT(*) as total,
                     SUM(CASE WHEN {$aktual} <= {$estimasi} THEN 1 ELSE 0 END) as tepat,
@@ -86,7 +108,7 @@ class ReportController extends StaffController
                 ->orderBy('s.id');
 
             $tabel = $this->tabel(
-                [ucfirst($tab), 'Selesai', 'Tepat waktu', 'Terlambat', 'Tanpa estimasi'],
+                ['Kurir', 'Selesai', 'Tepat waktu', 'Terlambat', 'Tanpa estimasi'],
                 $q->paginate(15),
                 fn ($s) => $this->row([$s->nama, $s->total, $s->tepat, $s->telat, $s->total - $s->tepat - $s->telat]),
             );

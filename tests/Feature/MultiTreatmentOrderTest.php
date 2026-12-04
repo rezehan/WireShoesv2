@@ -12,6 +12,7 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\BranchSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class MultiTreatmentOrderTest extends TestCase
@@ -217,5 +218,12 @@ class MultiTreatmentOrderTest extends TestCase
             'dicatat_oleh' => $kasir->id,
             'catatan' => 'Lapisan cat pertama',
         ]);
+
+        // List view uses StoreOrderForm only (no duplicate legacy store form)
+        $this->get('/pesanan')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('forms', 0)
+                ->has('storeOrderOptions.services', 2));
     }
 }
