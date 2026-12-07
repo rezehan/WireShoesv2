@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -72,6 +73,20 @@ class Order extends Model
         self::POSISI_DI_CABANG_SIAP,
     ];
 
+    public const BAYAR_BELUM = 'belum_bayar';
+
+    public const BAYAR_MENUNGGU = 'menunggu';
+
+    public const BAYAR_LUNAS = 'lunas';
+
+    public const BAYAR_KADALUARSA = 'kadaluarsa';
+
+    public const BAYAR_GAGAL = 'gagal';
+
+    protected $attributes = [
+        'status_pembayaran' => self::BAYAR_BELUM,
+    ];
+
     public static function labelStatus(string $status): string
     {
         return match ($status) {
@@ -93,6 +108,43 @@ class Order extends Model
             self::POSISI_MENUJU_CABANG => 'Dibawa Kurir ke Cabang',
             self::POSISI_DI_CABANG_SIAP => 'Tiba di Cabang – Siap Diambil',
             default => $posisi ? ucfirst(str_replace('_', ' ', $posisi)) : '—',
+        };
+    }
+
+    public static function labelStatusPembayaran(?string $status): string
+    {
+        return match ($status ?: self::BAYAR_BELUM) {
+            self::BAYAR_BELUM => 'Belum Dibayar',
+            self::BAYAR_MENUNGGU => 'Menunggu Pembayaran',
+            self::BAYAR_LUNAS => 'Lunas',
+            self::BAYAR_KADALUARSA => 'Kedaluwarsa',
+            self::BAYAR_GAGAL => 'Gagal / Dibatalkan',
+            default => ucfirst(str_replace('_', ' ', (string) $status)),
+        };
+    }
+
+    public static function labelMetodePembayaran(?string $metode): string
+    {
+        if (! $metode) {
+            return '—';
+        }
+
+        return match (strtolower($metode)) {
+            'tunai', 'cash' => 'Tunai di Kasir',
+            'qris' => 'QRIS',
+            'gopay' => 'GoPay',
+            'shopeepay' => 'ShopeePay',
+            'dana' => 'DANA',
+            'bank_transfer', 'va' => 'Transfer Virtual Account',
+            'echannel' => 'Mandiri Bill Payment',
+            'permata' => 'Permata Virtual Account',
+            'bca_va' => 'BCA Virtual Account',
+            'bni_va' => 'BNI Virtual Account',
+            'bri_va' => 'BRI Virtual Account',
+            'cstore' => 'Gerai Retail (Alfamart / Indomaret)',
+            'credit_card' => 'Kartu Kredit / Debit',
+            'akulaku', 'kredivo' => ucfirst($metode),
+            default => ucwords(str_replace('_', ' ', $metode)),
         };
     }
 
@@ -120,6 +172,10 @@ class Order extends Model
         'estimasi_antar',
         'diantar_pada',
         'metode_serah_terima',
+        'status_pembayaran',
+        'metode_pembayaran',
+        'dibayar_pada',
+        'dibayar_oleh',
     ];
 
     protected function casts(): array
@@ -131,6 +187,7 @@ class Order extends Model
             'diambil_pada' => 'datetime',
             'estimasi_antar' => 'datetime',
             'diantar_pada' => 'datetime',
+            'dibayar_pada' => 'datetime',
         ];
     }
 
@@ -184,6 +241,21 @@ class Order extends Model
     public function locationLogs(): HasMany
     {
         return $this->hasMany(OrderLocationLog::class)->orderBy('created_at')->orderBy('id');
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class)->orderByDesc('id');
+    }
+
+    public function latestPayment(): HasOne
+    {
+        return $this->hasOne(Payment::class)->latestOfMany();
+    }
+
+    public function pembayar(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'dibayar_oleh');
     }
 
     // Scope

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\WorkStatus;
+use App\Services\MidtransService;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Http\RedirectResponse;
@@ -16,7 +17,7 @@ use Inertia\Response;
 
 class CustomerOrderController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, MidtransService $midtrans): Response
     {
         $user = $request->user();
         abort_unless($user->isPelanggan(), 403);
@@ -46,9 +47,12 @@ class CustomerOrderController extends Controller
             $metode = $order->metodeSerahTerima();
             $subtotal = (float) $order->total_harga;
             $potongan = (int) ($order->potongan_voucher ?? 0);
+            $totalTagihan = max(0, $subtotal - $potongan);
+            $statusBayar = $order->status_pembayaran ?: Order::BAYAR_BELUM;
             $bisaPakaiVoucher = in_array($order->status, [Order::STATUS_DIANTAR, Order::STATUS_SELESAI], true)
                 && $order->diambil_pada === null
                 && $order->diantar_pada === null
+                && $statusBayar !== Order::BAYAR_LUNAS
                 && $potongan === 0;
 
             $sepatu = $items
@@ -90,8 +94,20 @@ class CustomerOrderController extends Controller
                 'potongan_voucher' => $potongan,
                 'bisa_pakai_voucher' => $bisaPakaiVoucher,
                 'bisa_dibatalkan' => $order->status === Order::STATUS_DIPESAN && $order->diterima_pada === null,
+                'status_pembayaran' => $statusBayar,
+                'status_pembayaran_label' => Order::labelStatusPembayaran($statusBayar),
+                'metode_pembayaran_label' => Order::labelMetodePembayaran($order->metode_pembayaran),
+                'dibayar_pada' => $this->waktu($order->dibayar_pada),
+                'bisa_bayar_online' => in_array($order->status, [
+                    Order::STATUS_DIPROSES,
+                    Order::STATUS_DIANTAR,
+                    Order::STATUS_SELESAI,
+                ], true)
+                    && $statusBayar !== Order::BAYAR_LUNAS
+                    && $totalTagihan > 0,
+                'bisa_sinkron_pembayaran' => $statusBayar === Order::BAYAR_MENUNGGU,
                 'voucher' => $this->voucherDiterbitkan($order),
-                'total_harga' => max(0, $subtotal - $potongan),
+                'total_harga' => $totalTagihan,
                 'dipesan' => $this->waktu($order->tanggal_masuk),
                 'diterima' => $this->waktu($order->diterima_pada),
                 'estimasi_selesai' => $this->waktu($estimasi),
@@ -121,6 +137,7 @@ class CustomerOrderController extends Controller
         return Inertia::render('PesananSaya', [
             'pesanan' => $orders->items(),
             'voucherAktif' => $voucherAktif,
+            'midtrans' => $midtrans->clientConfig(),
             'pesan' => $request->session()->get('order_pesan') ?? $request->session()->get('order_voucher_pesan'),
             'prev' => $orders->previousPageUrl(),
             'next' => $orders->nextPageUrl(),
@@ -216,9 +233,10 @@ class CustomerOrderController extends Controller
                 || ! in_array($tujuan->status, [Order::STATUS_DIANTAR, Order::STATUS_SELESAI], true)
                 || $tujuan->diambil_pada !== null
                 || $tujuan->diantar_pada !== null
+                || $tujuan->status_pembayaran === Order::BAYAR_LUNAS
             ) {
                 throw ValidationException::withMessages([
-                    'order_id' => 'Voucher hanya bisa dipakai pada pesanan lain milik Anda yang sudah selesai dikerjakan dan belum diserahterimakan.',
+                    'order_id' => 'Voucher hanya bisa dipakai pada pesanan lain milik Anda yang sudah selesai dikerjakan, belum diserahterimakan, dan belum lunas.',
                 ]);
             }
 

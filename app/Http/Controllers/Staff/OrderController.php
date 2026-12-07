@@ -274,6 +274,7 @@ class OrderController extends StaffController
             'items.statusLogs.pencatat',
             'locationLogs.pelaku',
             'locationLogs.kurir',
+            'payments.pencatat',
         ])->findOrFail($id);
 
         $metode = $pesanan->metodeSerahTerima();
@@ -361,6 +362,10 @@ class OrderController extends StaffController
         $posisiBarang = $pesanan->posisi_barang ?: Order::POSISI_DI_CABANG_MASUK;
         $belumSelesai = $pesanan->unfinishedItems();
         $canManageOps = $o->status !== Order::STATUS_DIBATALKAN && ! $o->diantar_pada && ! $o->diambil_pada;
+        $statusBayar = $pesanan->status_pembayaran ?: Order::BAYAR_BELUM;
+        $hasMidtransPending = $pesanan->payments->contains(
+            fn ($p) => $p->gateway === 'midtrans' && $p->status === 'pending',
+        );
 
         return [
             'urlKembali' => route('staff.pesanan', $kembali),
@@ -391,6 +396,9 @@ class OrderController extends StaffController
                 ($baru ? 'Estimasi harga' : 'Total setelah potongan voucher') => $this->rupiah(
                     max(0, $pesanan->total_harga - ($o->potongan_voucher ?? 0)),
                 ),
+                'Status pembayaran' => Order::labelStatusPembayaran($statusBayar),
+                'Metode pembayaran' => Order::labelMetodePembayaran($pesanan->metode_pembayaran),
+                'Waktu bayar (WITA)' => $this->waktu($pesanan->dibayar_pada),
             ],
             'orderInfo' => [
                 'id' => $pesanan->id,
@@ -410,7 +418,25 @@ class OrderController extends StaffController
                     Order::POSISI_DI_CABANG_SIAP,
                     Order::POSISI_MENUJU_CABANG,
                 ], true),
+                'status_pembayaran' => $statusBayar,
+                'status_pembayaran_label' => Order::labelStatusPembayaran($statusBayar),
+                'metode_pembayaran_label' => Order::labelMetodePembayaran($pesanan->metode_pembayaran),
+                'bisa_konfirmasi_tunai' => $pesanan->status !== Order::STATUS_DIBATALKAN
+                    && $pesanan->status !== Order::STATUS_DIPESAN
+                    && $statusBayar !== Order::BAYAR_LUNAS,
+                'bisa_sinkron_midtrans' => $hasMidtransPending && $statusBayar !== Order::BAYAR_LUNAS,
             ],
+            'payments' => $pesanan->payments->map(fn ($payment): array => [
+                'id' => $payment->id,
+                'gateway' => $payment->gateway,
+                'gateway_order_id' => $payment->gateway_order_id,
+                'gross_amount_format' => $this->rupiah($payment->gross_amount),
+                'status' => $payment->status,
+                'payment_type_label' => Order::labelMetodePembayaran($payment->payment_type ?: $payment->gateway),
+                'paid_at' => $this->waktu($payment->paid_at),
+                'dicatat_oleh' => $payment->pencatat?->name ?? 'Sistem',
+                'created_at' => $this->waktu($payment->created_at),
+            ])->values()->all(),
             'shoes' => $this->groupOrderShoes($pesanan, includeLogs: true),
             'locationLogs' => $pesanan->locationLogs->map(fn ($log): array => [
                 'id' => $log->id,
@@ -434,6 +460,8 @@ class OrderController extends StaffController
                 'itemStatus' => route('staff.pesanan.item.update'),
                 'posisi' => route('staff.pesanan.posisi'),
                 'retur' => route('staff.pesanan.retur'),
+                'bayarTunai' => route('staff.pesanan.pembayaran.tunai'),
+                'sinkronMidtrans' => route('staff.pesanan.pembayaran.sinkron'),
             ],
             'forms' => $forms,
         ];

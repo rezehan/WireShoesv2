@@ -10,6 +10,10 @@ import { useSweetAlert } from '@/composables/useSweetAlert';
 const props = defineProps({
     pesanan: { type: Array, required: true },
     voucherAktif: { type: Array, default: () => [] },
+    midtrans: {
+        type: Object,
+        default: () => ({ configured: false, clientKey: null, snapUrl: '', isProduction: false }),
+    },
     pesan: { type: String, default: null },
     prev: { type: String, default: null },
     next: { type: String, default: null },
@@ -20,7 +24,7 @@ usePoll(10000, {
 });
 
 const page = usePage();
-const { notifySuccessOnce, showError, isPartialWithout } = useSweetAlert();
+const { notifySuccessOnce, showError, showSuccess, isPartialWithout } = useSweetAlert();
 let removeSuccessListener = null;
 let removeErrorListener = null;
 
@@ -54,6 +58,9 @@ const isCancelModalOpen = ref(false);
 const cancelTarget = ref(null);
 const cancelSucceeded = ref(false);
 const dismissedPageCancelError = ref(false);
+const payingOrderId = ref(null);
+const syncingOrderId = ref(null);
+let snapLoadPromise = null;
 
 const redeemForm = useForm({
     voucher_id: '',
@@ -109,6 +116,14 @@ const voucherStatuses = {
     terbit: ['Terbit', 'bg-emerald-100 text-emerald-800'],
     terpakai: ['Terpakai', 'bg-indigo-100 text-indigo-800'],
     kedaluwarsa: ['Kedaluwarsa', 'bg-slate-200 text-slate-700'],
+};
+
+const paymentStatuses = {
+    belum_bayar: ['Belum Dibayar', 'bg-slate-100 text-slate-700'],
+    menunggu: ['Menunggu Pembayaran', 'bg-amber-50 text-amber-800'],
+    lunas: ['Lunas', 'bg-emerald-100 text-emerald-800'],
+    kadaluarsa: ['Kedaluwarsa', 'bg-rose-50 text-rose-700'],
+    gagal: ['Gagal / Dibatalkan', 'bg-red-50 text-red-700'],
 };
 
 const rupiah = new Intl.NumberFormat('id-ID', {
@@ -181,6 +196,113 @@ function confirmCancel() {
             cancelForm.clearErrors();
         },
     });
+}
+
+function ensureSnapLoaded() {
+    if (window.snap) {
+        return Promise.resolve(window.snap);
+    }
+
+    if (!props.midtrans?.snapUrl || !props.midtrans?.clientKey) {
+        return Promise.reject(new Error('Konfigurasi Midtrans belum tersedia.'));
+    }
+
+    if (snapLoadPromise) {
+        return snapLoadPromise;
+    }
+
+    snapLoadPromise = new Promise((resolve, reject) => {
+        const existing = document.getElementById('midtrans-snap-script');
+        if (existing) {
+            if (window.snap) {
+                resolve(window.snap);
+            } else {
+                existing.addEventListener('load', () => resolve(window.snap), { once: true });
+                existing.addEventListener('error', () => reject(new Error('Gagal memuat Midtrans Snap.')), { once: true });
+            }
+            return;
+        }
+
+        const script = document.createElement('script');
+        script.id = 'midtrans-snap-script';
+        script.src = props.midtrans.snapUrl;
+        script.setAttribute('data-client-key', props.midtrans.clientKey);
+        script.onload = () => {
+            if (window.snap) {
+                resolve(window.snap);
+            } else {
+                reject(new Error('Midtrans Snap tidak tersedia.'));
+            }
+        };
+        script.onerror = () => {
+            snapLoadPromise = null;
+            reject(new Error('Gagal memuat skrip Midtrans Snap.'));
+        };
+        document.head.appendChild(script);
+    });
+
+    return snapLoadPromise;
+}
+
+async function syncPaymentStatus(order, { silentIfPending = false } = {}) {
+    if (syncingOrderId.value) return;
+
+    syncingOrderId.value = order.id;
+
+    try {
+        const { data } = await window.axios.post(route('orders.pay.sync', order.id));
+        router.reload({ only: ['pesanan', 'voucherAktif'] });
+
+        if (!silentIfPending || data.status_pembayaran === 'lunas') {
+            showSuccess(data.message, 'Status Pembayaran');
+        }
+    } catch (error) {
+        const message = error.response?.data?.message ?? 'Gagal memeriksa status pembayaran.';
+        showError(message, 'Cek Status Gagal');
+    } finally {
+        syncingOrderId.value = null;
+    }
+}
+
+async function payWithMidtrans(order) {
+    if (payingOrderId.value || !order.bisa_bayar_online || !props.midtrans?.configured) return;
+
+    payingOrderId.value = order.id;
+
+    try {
+        const { data } = await window.axios.post(route('orders.pay', order.id));
+
+        try {
+            const snap = await ensureSnapLoaded();
+            snap.pay(data.snap_token, {
+                onSuccess: () => {
+                    syncPaymentStatus(order);
+                },
+                onPending: () => {
+                    syncPaymentStatus(order);
+                },
+                onError: () => {
+                    showError('Pembayaran gagal atau ditolak. Silakan coba metode lain.', 'Pembayaran Gagal');
+                    router.reload({ only: ['pesanan', 'voucherAktif'] });
+                },
+                onClose: () => {
+                    router.reload({ only: ['pesanan', 'voucherAktif'] });
+                },
+            });
+        } catch {
+            if (data.redirect_url) {
+                window.open(data.redirect_url, '_blank', 'noopener');
+                router.reload({ only: ['pesanan', 'voucherAktif'] });
+            } else {
+                showError('Gagal membuka jendela pembayaran Midtrans.', 'Pembayaran Gagal');
+            }
+        }
+    } catch (error) {
+        const message = error.response?.data?.message ?? 'Gagal memulai pembayaran Midtrans.';
+        showError(message, 'Tidak Dapat Membayar');
+    } finally {
+        payingOrderId.value = null;
+    }
 }
 
 function petunjuk(order) {
@@ -292,10 +414,19 @@ function petunjuk(order) {
                             </p>
                         </div>
 
-                        <span class="rounded-full px-3 py-1 text-xs font-semibold"
-                            :class="statuses[order.status][1]">
-                            {{ statuses[order.status][0] }}
-                        </span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span
+                                v-if="order.status !== 'dibatalkan' && order.status !== 'dipesan' && paymentStatuses[order.status_pembayaran]"
+                                class="rounded-full px-3 py-1 text-xs font-semibold"
+                                :class="paymentStatuses[order.status_pembayaran][1]"
+                            >
+                                {{ paymentStatuses[order.status_pembayaran][0] }}
+                            </span>
+                            <span class="rounded-full px-3 py-1 text-xs font-semibold"
+                                :class="statuses[order.status][1]">
+                                {{ statuses[order.status][0] }}
+                            </span>
+                        </div>
                     </div>
 
                     <div v-if="order.sepatu && order.sepatu.length" class="mt-4 space-y-2 border-t border-slate-100 pt-3">
@@ -364,7 +495,54 @@ function petunjuk(order) {
                             <dt>{{ order.status === 'dipesan' ? 'Estimasi harga' : 'Total pesanan' }}</dt>
                             <dd>{{ rupiah.format(order.total_harga) }}</dd>
                         </div>
+
+                        <div
+                            v-if="order.status_pembayaran === 'lunas'"
+                            class="flex flex-wrap justify-between gap-2 border-t border-slate-200/80 pt-2 text-xs text-emerald-800"
+                        >
+                            <span>Lunas ({{ order.metode_pembayaran_label }})</span>
+                            <span v-if="order.dibayar_pada">{{ order.dibayar_pada }} WITA</span>
+                        </div>
                     </dl>
+
+                    <div
+                        v-if="order.bisa_bayar_online || order.bisa_sinkron_pembayaran"
+                        class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-100 bg-indigo-50/50 px-4 py-3"
+                    >
+                        <div class="text-xs text-slate-700">
+                            <p class="font-semibold text-slate-900">
+                                Pembayaran Online (Midtrans · QRIS / VA / E-Wallet)
+                            </p>
+                            <p v-if="!midtrans.configured" class="mt-0.5 text-amber-800">
+                                Gateway Midtrans belum dikonfigurasi di server. Anda tetap dapat membayar langsung ke kasir/kurir.
+                            </p>
+                            <p v-else class="mt-0.5 text-slate-600">
+                                Tagihan: <strong>{{ rupiah.format(order.total_harga) }}</strong>. Jika masih ingin memakai voucher kompensasi pada pesanan yang sudah selesai, terapkan voucher terlebih dahulu sebelum membayar.
+                            </p>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button
+                                v-if="order.bisa_sinkron_pembayaran"
+                                type="button"
+                                :disabled="syncingOrderId === order.id"
+                                class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                                @click="syncPaymentStatus(order)"
+                            >
+                                {{ syncingOrderId === order.id ? 'Memeriksa…' : 'Cek Status Pembayaran' }}
+                            </button>
+
+                            <button
+                                v-if="order.bisa_bayar_online"
+                                type="button"
+                                :disabled="!midtrans.configured || payingOrderId === order.id"
+                                class="rounded-lg bg-indigo-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50"
+                                @click="payWithMidtrans(order)"
+                            >
+                                {{ payingOrderId === order.id ? 'Membuka Midtrans…' : (order.status_pembayaran === 'menunggu' ? 'Lanjutkan Pembayaran' : 'Bayar Online (Midtrans)') }}
+                            </button>
+                        </div>
+                    </div>
 
                     <section
                         v-if="eligibleVouchersFor(order).length"

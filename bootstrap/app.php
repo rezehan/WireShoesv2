@@ -26,6 +26,12 @@ return Application::configure(basePath: dirname(__DIR__))
             AuthenticatesRequests::class,
             EnsureFirebaseSession::class,
         );
+
+        $middleware->redirectUsersTo(fn (Request $request) => $request->user()?->homeRoute() ?? '/');
+
+        $middleware->validateCsrfTokens(except: [
+            'webhooks/midtrans',
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

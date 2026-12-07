@@ -30,10 +30,24 @@ const initials = computed(() => {
 const roleLabel = computed(() => ({
     admin: 'Admin',
     kasir: 'Kasir',
+    teknisi: 'Teknisi',
+    kurir: 'Kurir',
     pelanggan: 'Pelanggan',
 }[user.value?.role] ?? 'Akun'));
 
-const isStaff = computed(() => ['admin', 'kasir'].includes(user.value?.role));
+const workspaceLink = computed(() => {
+    switch (user.value?.role) {
+        case 'admin':
+        case 'kasir':
+            return { href: route('dashboard'), label: 'Kembali ke Dashboard' };
+        case 'teknisi':
+            return { href: route('staff.teknisi'), label: 'Kembali ke Kerja Teknisi' };
+        case 'kurir':
+            return { href: route('staff.kurir'), label: 'Kembali ke Tugas Kurir' };
+        default:
+            return { href: route('orders.mine'), label: 'Pesanan Saya' };
+    }
+});
 </script>
 
 <template>
@@ -117,10 +131,10 @@ const isStaff = computed(() => ['admin', 'kasir'].includes(user.value?.role));
 
                             <div class="mt-5 border-t border-slate-100 pt-4">
                                 <Link
-                                    :href="isStaff ? route('dashboard') : route('orders.mine')"
+                                    :href="workspaceLink.href"
                                     class="inline-flex w-full items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
                                 >
-                                    {{ isStaff ? 'Kembali ke Dashboard' : 'Pesanan Saya' }}
+                                    {{ workspaceLink.label }}
                                 </Link>
                             </div>
                         </div>

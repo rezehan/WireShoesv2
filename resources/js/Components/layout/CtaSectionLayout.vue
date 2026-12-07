@@ -6,7 +6,32 @@ const page = usePage();
 const user = computed(() => page.props.auth?.user);
 const actionRoute = computed(() => {
     if (!user.value) return 'register';
-    return user.value.role === 'pelanggan' ? 'services.index' : 'dashboard';
+
+    switch (user.value.role) {
+        case 'pelanggan':
+            return 'services.index';
+        case 'teknisi':
+            return 'staff.teknisi';
+        case 'kurir':
+            return 'staff.kurir';
+        default:
+            return 'dashboard';
+    }
+});
+
+const actionLabel = computed(() => {
+    if (!user.value) return 'Daftar Sekarang';
+
+    switch (user.value.role) {
+        case 'pelanggan':
+            return 'Pesan layanan';
+        case 'teknisi':
+            return 'Kerja Teknisi';
+        case 'kurir':
+            return 'Tugas Kurir';
+        default:
+            return 'Buka dashboard';
+    }
 });
 </script>
 
@@ -30,7 +55,7 @@ const actionRoute = computed(() => {
             </p>
             <Link :href="route(actionRoute)"
                 class="inline-block px-10 py-4 rounded-full bg-white text-red-700 font-poppins font-bold shadow-lg transition hover:-translate-y-1 hover:shadow-xl">
-                {{ user ? (user.role === 'pelanggan' ? 'Pesan layanan' : 'Buka dashboard') : 'Daftar Sekarang' }}
+                {{ actionLabel }}
             </Link>
         </div>
     </section>

@@ -6,7 +6,32 @@ const page = usePage();
 const user = computed(() => page.props.auth?.user);
 const actionRoute = computed(() => {
     if (!user.value) return 'register';
-    return user.value.role === 'pelanggan' ? 'services.index' : 'dashboard';
+
+    switch (user.value.role) {
+        case 'pelanggan':
+            return 'services.index';
+        case 'teknisi':
+            return 'staff.teknisi';
+        case 'kurir':
+            return 'staff.kurir';
+        default:
+            return 'dashboard';
+    }
+});
+
+const actionLabel = computed(() => {
+    if (!user.value) return 'Daftar & Pesan';
+
+    switch (user.value.role) {
+        case 'pelanggan':
+            return 'Pesan layanan';
+        case 'teknisi':
+            return 'Kerja Teknisi';
+        case 'kurir':
+            return 'Tugas Kurir';
+        default:
+            return 'Buka dashboard';
+    }
 });
 </script>
 
@@ -30,7 +55,7 @@ const actionRoute = computed(() => {
             <div class="flex flex-col sm:flex-row flex-wrap justify-center lg:justify-start gap-3">
                 <Link :href="route(actionRoute)"
                     class="w-full sm:w-auto px-8 py-3.5 text-white font-semibold text-center rounded-full bg-red-700 hover:bg-red-800 transition">
-                    {{ user ? (user.role === 'pelanggan' ? 'Pesan layanan' : 'Buka dashboard') : 'Daftar & Pesan' }}
+                    {{ actionLabel }}
                 </Link>
                 <Link :href="route('swapsole.preview')"
                     class="w-full sm:w-auto px-7 py-3.5 text-red-700 font-bold text-center rounded-full border-2 border-red-700 hover:bg-red-50 transition">

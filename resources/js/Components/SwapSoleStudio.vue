@@ -181,6 +181,7 @@ const compareMode = ref('split'); // 'split' | 'after' | 'before'
 const sliderPercent = ref(58);
 const uploadedPhotoUrl = ref(null);
 const uploadedPhotoName = ref('');
+const photoInputRef = ref(null);
 const previewSvgRef = ref(null);
 const isDownloading = ref(false);
 
@@ -200,28 +201,47 @@ const estimatedDays = computed(() => Number(props.repairService?.estimasi_hari ?
 function colorLabel(hex, presets) {
     const normalized = hex.toUpperCase();
     const match = presets.find((p) => p.hex.toUpperCase() === normalized);
-    return match ? `${match.name} (${normalized})` : normalized;
+    return match ? match.name : `Kustom ${normalized}`;
 }
+
+const finishingSummary = computed(() => {
+    const parts = [sidewallStitch.value ? 'Jahit keliling' : 'Tanpa jahit keliling'];
+
+    if (selectedSole.value === 'vulcanized' && foxingStripe.value) {
+        parts.push('Garis foxing tape');
+    }
+
+    return parts.join(' · ');
+});
 
 const specNote = computed(() => {
     const parts = [
-        `Preview Swap Sole: ${activeSoleObj.value.name}`,
-        `Model Upper: ${activeModelObj.value.name}`,
-        `Midsole: ${colorLabel(midsoleColor.value, midsoleColorPresets)}`,
-        `Outsole: ${colorLabel(outsoleColor.value, outsoleColorPresets)}`,
-        `Jahit keliling: ${sidewallStitch.value ? 'Ya' : 'Tidak'}`,
+        `Ganti sole ${activeSoleObj.value.name}`,
+        `midsole ${colorLabel(midsoleColor.value, midsoleColorPresets)}`,
+        `outsole ${colorLabel(outsoleColor.value, outsoleColorPresets)}`,
     ];
 
     if (selectedSole.value === 'vulcanized' && foxingStripe.value) {
-        parts.push('Foxing stripe: Ya');
+        parts.push('dengan garis foxing tape');
     }
 
-    return parts.join(' | ');
+    parts.push(sidewallStitch.value ? 'dengan jahit keliling' : 'tanpa jahit keliling');
+
+    return `${parts.join(', ')}.`;
 });
 
 const orderHref = computed(() => {
-    if (user.value && user.value.role !== 'pelanggan') {
-        return route('dashboard');
+    if (user.value) {
+        switch (user.value.role) {
+            case 'teknisi':
+                return route('staff.teknisi');
+            case 'kurir':
+                return route('staff.kurir');
+            case 'pelanggan':
+                break;
+            default:
+                return route('dashboard');
+        }
     }
 
     if (!user.value) {
@@ -237,6 +257,21 @@ const orderHref = computed(() => {
         catatan: specNote.value,
         treatment: props.repairService?.nama ?? 'Reparasi',
     });
+});
+
+const orderButtonLabel = computed(() => {
+    if (!user.value) return 'Daftar & Pesan Ini';
+
+    switch (user.value.role) {
+        case 'pelanggan':
+            return 'Pesan Swap Sole Ini';
+        case 'teknisi':
+            return 'Buka Kerja Teknisi';
+        case 'kurir':
+            return 'Buka Tugas Kurir';
+        default:
+            return 'Buka Dashboard';
+    }
 });
 
 const afterClipStyle = computed(() => {
@@ -271,6 +306,7 @@ function handlePhotoUpload(event) {
 
     uploadedPhotoUrl.value = URL.createObjectURL(file);
     uploadedPhotoName.value = file.name;
+    event.target.value = '';
 }
 
 function clearUploadedPhoto() {
@@ -279,6 +315,9 @@ function clearUploadedPhoto() {
     }
     uploadedPhotoUrl.value = null;
     uploadedPhotoName.value = '';
+    if (photoInputRef.value) {
+        photoInputRef.value.value = '';
+    }
 }
 
 function darkenHex(hex, amount = 0.18) {
@@ -311,13 +350,20 @@ const oldOutsoleColor = computed(() => {
 async function downloadPreviewPng() {
     if (!previewSvgRef.value || isDownloading.value) return;
     isDownloading.value = true;
+    let url = null;
 
     try {
-        const svgElement = previewSvgRef.value;
+        const clonedSvg = previewSvgRef.value.cloneNode(true);
+        clonedSvg.removeAttribute('style');
+        clonedSvg.removeAttribute('class');
+        clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        clonedSvg.setAttribute('width', '1040');
+        clonedSvg.setAttribute('height', '540');
+
         const serializer = new XMLSerializer();
-        const svgString = serializer.serializeToString(svgElement);
+        const svgString = serializer.serializeToString(clonedSvg);
         const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
-        const url = URL.createObjectURL(svgBlob);
+        url = URL.createObjectURL(svgBlob);
 
         const img = new Image();
         await new Promise((resolve, reject) => {
@@ -344,7 +390,6 @@ async function downloadPreviewPng() {
 
         // Draw SVG shoe preview
         ctx.drawImage(img, 80, 95, 1040, 540);
-        URL.revokeObjectURL(url);
 
         // Footer specs
         ctx.fillStyle = '#F8FAFC';
@@ -369,7 +414,12 @@ async function downloadPreviewPng() {
         a.href = pngUrl;
         a.download = `wireshoes-swapsole-${selectedSole.value}.png`;
         a.click();
+    } catch (error) {
+        console.error('Gagal mengunduh preview PNG:', error);
     } finally {
+        if (url) {
+            URL.revokeObjectURL(url);
+        }
         isDownloading.value = false;
     }
 }
@@ -825,6 +875,7 @@ onUnmounted(() => {
                         <label class="cursor-pointer rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100">
                             <span>{{ uploadedPhotoUrl ? 'Ganti Foto' : '+ Pilih Foto Sepatu' }}</span>
                             <input
+                                ref="photoInputRef"
                                 type="file"
                                 accept="image/*"
                                 class="hidden"
@@ -1060,10 +1111,37 @@ onUnmounted(() => {
                             <span class="font-semibold text-slate-600">Estimasi Pengerjaan</span>
                             <span class="font-bold text-slate-900">± {{ estimatedDays }} hari</span>
                         </div>
-                        <p class="mt-2 border-t border-red-100 pt-2 text-[11px] leading-relaxed text-slate-600">
-                            Catatan spesifikasi: <strong class="text-slate-800">{{ specNote }}</strong>
-                        </p>
-                        <p class="mt-1 text-[11px] text-slate-500">
+                        <div class="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-red-100 pt-3 text-[11px]">
+                            <div>
+                                <span class="block text-slate-500">Model Sole</span>
+                                <span class="font-semibold text-slate-800">{{ activeSoleObj.name }}</span>
+                            </div>
+                            <div>
+                                <span class="block text-slate-500">Finishing</span>
+                                <span class="font-semibold text-slate-800">{{ finishingSummary }}</span>
+                            </div>
+                            <div>
+                                <span class="block text-slate-500">Midsole</span>
+                                <span class="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                                    <span
+                                        class="h-2.5 w-2.5 shrink-0 rounded-full border border-slate-300"
+                                        :style="{ backgroundColor: midsoleColor }"
+                                    />
+                                    <span>{{ colorLabel(midsoleColor, midsoleColorPresets) }}</span>
+                                </span>
+                            </div>
+                            <div>
+                                <span class="block text-slate-500">Outsole</span>
+                                <span class="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                                    <span
+                                        class="h-2.5 w-2.5 shrink-0 rounded-full border border-slate-300"
+                                        :style="{ backgroundColor: outsoleColor }"
+                                    />
+                                    <span>{{ colorLabel(outsoleColor, outsoleColorPresets) }}</span>
+                                </span>
+                            </div>
+                        </div>
+                        <p class="mt-2.5 text-[11px] text-slate-500">
                             * Harga final swap sole menyesuaikan jenis material &amp; ketersediaan sole setelah dicek kasir/teknisi.
                         </p>
                     </div>
@@ -1082,7 +1160,7 @@ onUnmounted(() => {
                             :href="orderHref"
                             class="inline-flex flex-1 items-center justify-center rounded-xl bg-red-700 px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-red-800"
                         >
-                            {{ user ? (user.role === 'pelanggan' ? 'Pesan Swap Sole Ini' : 'Buka Dashboard') : 'Daftar & Pesan Ini' }}
+                            {{ orderButtonLabel }}
                         </Link>
                     </div>
                 </div>

@@ -95,4 +95,24 @@ class AuthenticationTest extends TestCase
             ->assertSessionMissing('firebase_uid');
         $this->assertGuest();
     }
+
+    public function test_authenticated_users_are_redirected_to_their_home_route_from_guest_pages(): void
+    {
+        $cases = [
+            ['role' => User::ROLE_TEKNISI, 'uid' => 'guest-redirect-teknisi', 'expected' => '/teknisi'],
+            ['role' => User::ROLE_KURIR, 'uid' => 'guest-redirect-kurir', 'expected' => '/kurir'],
+            ['role' => User::ROLE_PELANGGAN, 'uid' => 'guest-redirect-pelanggan', 'expected' => '/'],
+        ];
+
+        foreach ($cases as $case) {
+            $user = User::factory()->create([
+                'role' => $case['role'],
+                'firebase_uid' => $case['uid'],
+            ]);
+
+            $this->actingAsFirebase($user)
+                ->get('/login')
+                ->assertRedirect($case['expected']);
+        }
+    }
 }

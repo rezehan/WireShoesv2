@@ -19,6 +19,7 @@ const props = defineProps({
     orderInfo: { type: Object, default: null },
     shoes: { type: Array, default: () => [] },
     locationLogs: { type: Array, default: () => [] },
+    payments: { type: Array, default: () => [] },
     teknisiOptions: { type: Object, default: () => ({}) },
     kurirOptions: { type: Object, default: () => ({}) },
     statusPengerjaanOptions: { type: Object, default: () => ({}) },
@@ -91,6 +92,30 @@ const deadlineBadgeMap = {
     mendekati: 'bg-amber-50 text-amber-800',
     lewat: 'bg-red-50 text-red-700',
 };
+
+const paymentBadgeMap = {
+    belum_bayar: 'bg-slate-100 text-slate-700',
+    menunggu: 'bg-amber-50 text-amber-800',
+    lunas: 'bg-emerald-50 text-emerald-800',
+    kadaluarsa: 'bg-rose-50 text-rose-700',
+    gagal: 'bg-red-50 text-red-700',
+};
+
+const gatewayStatusLabel = {
+    pending: 'Menunggu',
+    paid: 'Lunas',
+    expired: 'Kedaluwarsa',
+    failed: 'Gagal',
+    cancelled: 'Dibatalkan',
+};
+
+const cashPayForm = useForm({
+    order_id: props.orderInfo?.id ?? '',
+});
+
+const syncMidtransForm = useForm({
+    order_id: props.orderInfo?.id ?? '',
+});
 
 const itemForm = useForm({
     order_item_id: '',
@@ -270,6 +295,33 @@ function toggleReturItem(itemId) {
     }
 }
 
+async function confirmCashPayment() {
+    if (!props.urls?.bayarTunai || !props.orderInfo || cashPayForm.processing) return;
+
+    const ok = await confirmAction({
+        title: 'Konfirmasi Pembayaran Tunai?',
+        message: `Pesanan #${props.orderInfo.nomor_pesanan} akan ditandai Lunas (Tunai di Kasir).`,
+        type: 'warning',
+        confirmText: 'Ya, Tandai Lunas',
+        confirmVariant: 'emerald',
+    });
+    if (!ok) return;
+
+    cashPayForm.order_id = props.orderInfo.id;
+    cashPayForm.post(props.urls.bayarTunai, {
+        preserveScroll: true,
+    });
+}
+
+function syncMidtransPayment() {
+    if (!props.urls?.sinkronMidtrans || !props.orderInfo || syncMidtransForm.processing) return;
+
+    syncMidtransForm.order_id = props.orderInfo.id;
+    syncMidtransForm.post(props.urls.sinkronMidtrans, {
+        preserveScroll: true,
+    });
+}
+
 async function submitRetur() {
     if (!props.urls?.retur || !props.orderInfo || returForm.processing) return;
 
@@ -397,6 +449,13 @@ async function submitRetur() {
                             </span>
                             <span class="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
                                 {{ orderInfo.posisi_label }}
+                            </span>
+                            <span
+                                v-if="orderInfo.status_pembayaran"
+                                class="rounded-full px-3 py-1 text-xs font-semibold"
+                                :class="paymentBadgeMap[orderInfo.status_pembayaran] ?? 'bg-slate-100 text-slate-700'"
+                            >
+                                {{ orderInfo.status_pembayaran_label }}
                             </span>
                         </div>
                     </div>
@@ -720,6 +779,76 @@ async function submitRetur() {
                                     <template v-if="log.catatan"> — {{ log.catatan }}</template>
                                 </span>
                                 <span class="text-slate-500">{{ log.waktu }} WITA</span>
+                            </li>
+                        </ul>
+                    </div>
+                </section>
+
+                <!-- Pembayaran -->
+                <section
+                    v-if="detail && orderInfo && (orderInfo.bisa_konfirmasi_tunai || orderInfo.bisa_sinkron_midtrans || payments.length)"
+                    class="space-y-4 rounded-2xl border border-slate-200 bg-white p-5"
+                >
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-semibold text-slate-900">Pembayaran Pesanan</h2>
+                            <p class="text-xs text-slate-600">
+                                Status saat ini: <strong>{{ orderInfo.status_pembayaran_label }}</strong>
+                                <template v-if="orderInfo.metode_pembayaran_label && orderInfo.metode_pembayaran_label !== '—'">
+                                    · Metode: <strong>{{ orderInfo.metode_pembayaran_label }}</strong>
+                                </template>
+                            </p>
+                        </div>
+
+                        <div class="flex flex-wrap gap-2">
+                            <button
+                                v-if="orderInfo.bisa_sinkron_midtrans"
+                                type="button"
+                                :disabled="syncMidtransForm.processing"
+                                class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                                @click="syncMidtransPayment"
+                            >
+                                {{ syncMidtransForm.processing ? 'Memeriksa…' : 'Cek Status Midtrans' }}
+                            </button>
+
+                            <button
+                                v-if="orderInfo.bisa_konfirmasi_tunai"
+                                type="button"
+                                :disabled="cashPayForm.processing"
+                                class="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                                @click="confirmCashPayment"
+                            >
+                                {{ cashPayForm.processing ? 'Menyimpan…' : 'Konfirmasi Lunas (Tunai)' }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <p
+                        v-if="cashPayForm.errors.payment || syncMidtransForm.errors.payment"
+                        role="alert"
+                        class="text-xs font-medium text-red-700"
+                    >
+                        {{ cashPayForm.errors.payment || syncMidtransForm.errors.payment }}
+                    </p>
+
+                    <div v-if="payments.length" class="border-t border-slate-100 pt-3">
+                        <h3 class="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Riwayat Transaksi Pembayaran
+                        </h3>
+                        <ul class="space-y-2 text-xs text-slate-700">
+                            <li
+                                v-for="pay in payments"
+                                :key="pay.id"
+                                class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
+                            >
+                                <span>
+                                    <strong class="font-mono">{{ pay.gateway_order_id }}</strong>
+                                    · {{ pay.payment_type_label }}
+                                    · <strong>{{ pay.gross_amount_format }}</strong>
+                                    · {{ gatewayStatusLabel[pay.status] ?? pay.status }}
+                                    <template v-if="pay.dicatat_oleh"> · oleh {{ pay.dicatat_oleh }}</template>
+                                </span>
+                                <span class="text-slate-500">{{ pay.paid_at !== '—' ? pay.paid_at : pay.created_at }} WITA</span>
                             </li>
                         </ul>
                     </div>

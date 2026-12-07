@@ -1,7 +1,27 @@
 <script setup>
+import { computed } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 
 const page = usePage();
+
+const serviceLink = computed(() => {
+    const user = page.props.auth?.user;
+
+    if (!user) {
+        return { href: route('register'), label: 'Pesan Layanan Online' };
+    }
+
+    switch (user.role) {
+        case 'pelanggan':
+            return { href: route('services.index'), label: 'Pesan Layanan Online' };
+        case 'teknisi':
+            return { href: route('staff.teknisi'), label: 'Kerja Teknisi' };
+        case 'kurir':
+            return { href: route('staff.kurir'), label: 'Tugas Kurir' };
+        default:
+            return { href: route('dashboard'), label: 'Dashboard Staf' };
+    }
+});
 </script>
 
 <template>
@@ -43,8 +63,8 @@ const page = usePage();
                             <li><a href="mailto:halo@wireshoes.id"
                                     class="transition hover:text-red-700">halo@wireshoes.id</a></li>
                             <li>Buka setiap hari, 09.00–20.00 WITA</li>
-                            <li><Link :href="page.props.auth.user ? (page.props.auth.user.role === 'pelanggan' ? route('services.index') : route('dashboard')) : route('register')"
-                                    class="transition hover:text-red-700">Pesan Layanan Online</Link></li>
+                            <li><Link :href="serviceLink.href"
+                                    class="transition hover:text-red-700">{{ serviceLink.label }}</Link></li>
                         </ul>
                     </div>
                 </div>

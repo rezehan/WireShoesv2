@@ -2,12 +2,14 @@
 
 use App\Http\Controllers\ChatbotController;
 use App\Http\Controllers\CustomerOrderController;
+use App\Http\Controllers\CustomerPaymentController;
+use App\Http\Controllers\MidtransWebhookController;
 use App\Http\Controllers\OnlineOrderController;
 use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\SwapSolePreviewController;
 use App\Http\Controllers\Staff\CourierController;
 use App\Http\Controllers\Staff\CustomerController;
 use App\Http\Controllers\Staff\OrderController;
+use App\Http\Controllers\Staff\OrderPaymentController;
 use App\Http\Controllers\Staff\OrderWorkflowController;
 use App\Http\Controllers\Staff\ReportController;
 use App\Http\Controllers\Staff\ServiceController;
@@ -15,6 +17,7 @@ use App\Http\Controllers\Staff\SummaryController;
 use App\Http\Controllers\Staff\TeamController;
 use App\Http\Controllers\Staff\TechnicianController;
 use App\Http\Controllers\Staff\VoucherController;
+use App\Http\Controllers\SwapSolePreviewController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -32,6 +35,10 @@ Route::post('/chatbot', [ChatbotController::class, 'reply'])
     ->middleware('throttle:20,1,chatbot')
     ->name('chatbot.reply');
 
+Route::post('/webhooks/midtrans', MidtransWebhookController::class)
+    ->middleware('throttle:120,1,midtrans-webhook')
+    ->name('webhooks.midtrans');
+
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [SummaryController::class, 'index'])->name('dashboard');
     Route::get('/pesanan', [OrderController::class, 'index'])->name('staff.pesanan');
@@ -48,6 +55,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/dashboard/pesanan/item-status', [OrderWorkflowController::class, 'updateItemStatus'])->name('staff.pesanan.item.update');
     Route::post('/dashboard/pesanan/posisi', [OrderWorkflowController::class, 'updatePosition'])->name('staff.pesanan.posisi');
     Route::post('/dashboard/pesanan/retur', [OrderWorkflowController::class, 'returnToCenter'])->name('staff.pesanan.retur');
+    Route::post('/dashboard/pesanan/pembayaran/tunai', [OrderPaymentController::class, 'markCashPaid'])->name('staff.pesanan.pembayaran.tunai');
+    Route::post('/dashboard/pesanan/pembayaran/sinkron', [OrderPaymentController::class, 'syncMidtrans'])->name('staff.pesanan.pembayaran.sinkron');
     Route::post('/dashboard/terbit', [VoucherController::class, 'issue'])->name('staff.voucher.issue');
     Route::post('/dashboard/pakai', [VoucherController::class, 'redeem'])->name('staff.voucher.redeem');
     Route::post('/dashboard/layanan', [ServiceController::class, 'store'])->name('staff.layanan.store');
@@ -72,6 +81,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/pesanan-saya/voucher', [CustomerOrderController::class, 'redeemVoucher'])
         ->middleware('throttle:10,1,customer-voucher')
         ->name('orders.voucher.redeem');
+    Route::post('/pesanan-saya/{order}/bayar', [CustomerPaymentController::class, 'createToken'])
+        ->middleware('throttle:15,1,customer-payment')
+        ->name('orders.pay');
+    Route::post('/pesanan-saya/{order}/bayar/sinkron', [CustomerPaymentController::class, 'sync'])
+        ->middleware('throttle:20,1,customer-payment-sync')
+        ->name('orders.pay.sync');
 });
 
 require __DIR__.'/auth.php';

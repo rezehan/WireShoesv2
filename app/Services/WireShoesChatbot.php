@@ -176,7 +176,7 @@ PROMPT;
 
         if ($services->isEmpty()) {
             return collect(Service::LAYANAN_BAWAAN)
-                ->map(fn(array $item) => sprintf(
+                ->map(fn (array $item) => sprintf(
                     '- %s: tarif awal %s, estimasi sekitar %d hari',
                     $item['nama'],
                     $this->rupiah($item['harga']),
@@ -220,7 +220,7 @@ PROMPT;
                 'voucher_asal.dipakai_pada as voucher_dipakai_pada',
                 'potongan.nilai as potongan_voucher',
             )
-            ->whereHas('customer', fn($query) => $query->where('user_id', $user->id))
+            ->whereHas('customer', fn ($query) => $query->where('user_id', $user->id))
             ->with('items.service:id,nama')
             ->orderByDesc('orders.tanggal_masuk')
             ->orderByDesc('orders.id')
@@ -236,7 +236,7 @@ PROMPT;
         foreach ($orders as $order) {
             $items = $order->items;
             $layanan = $items->pluck('service.nama')->filter()->implode(', ') ?: 'Layanan WireShoes';
-            $estimasi = $items->every(fn($item) => $item->estimasi_selesai !== null)
+            $estimasi = $items->every(fn ($item) => $item->estimasi_selesai !== null)
                 ? $items->max('estimasi_selesai')
                 : null;
             $metode = match ($order->metodeSerahTerima()) {
@@ -271,7 +271,7 @@ PROMPT;
                 $layanan,
                 Order::labelStatus($order->status),
                 $this->rupiah($total),
-                $estimasi ? CarbonImmutable::parse($estimasi, config('app.timezone'))->setTimezone(self::TZ)->format('d/m/Y H:i') . ' WITA' : 'Belum ditetapkan',
+                $estimasi ? CarbonImmutable::parse($estimasi, config('app.timezone'))->setTimezone(self::TZ)->format('d/m/Y H:i').' WITA' : 'Belum ditetapkan',
                 $metode,
                 $voucherInfo,
             );
@@ -282,6 +282,6 @@ PROMPT;
 
     private function rupiah(float|int|string $nilai): string
     {
-        return 'Rp' . number_format((float) $nilai, 0, ',', '.');
+        return 'Rp'.number_format((float) $nilai, 0, ',', '.');
     }
 }
