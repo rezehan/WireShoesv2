@@ -27,13 +27,17 @@ const actionRoute = computed(() => {
                 secara profesional; pesan layanan dengan mudah, pantau progres pengerjaan, hingga serah terima tepat
                 waktu.
             </p>
-            <div class="flex flex-col sm:flex-row justify-center lg:justify-start gap-4">
+            <div class="flex flex-col sm:flex-row flex-wrap justify-center lg:justify-start gap-3">
                 <Link :href="route(actionRoute)"
-                    class="w-full sm:w-auto px-9 py-3.5 text-white font-semibold text-center rounded-full bg-red-700 hover:bg-red-800 transition">
+                    class="w-full sm:w-auto px-8 py-3.5 text-white font-semibold text-center rounded-full bg-red-700 hover:bg-red-800 transition">
                     {{ user ? (user.role === 'pelanggan' ? 'Pesan layanan' : 'Buka dashboard') : 'Daftar & Pesan' }}
                 </Link>
+                <Link :href="route('swapsole.preview')"
+                    class="w-full sm:w-auto px-7 py-3.5 text-red-700 font-bold text-center rounded-full border-2 border-red-700 hover:bg-red-50 transition">
+                    Preview Swap Sole
+                </Link>
                 <Link v-if="!user" :href="route('login')"
-                    class="w-full sm:w-auto px-9 py-3.5 text-red-700 font-bold text-center rounded-full border-3 border-red-700 hover:bg-red-50 transition">
+                    class="w-full sm:w-auto px-7 py-3.5 text-slate-700 font-bold text-center rounded-full border border-slate-300 hover:bg-slate-50 transition">
                     Sudah Punya Akun?
                 </Link>
             </div>

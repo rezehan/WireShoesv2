@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted } from 'vue';
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import Navbar from '@/Components/Navbar.vue';
 import ChatbotWidget from '@/Components/ChatbotWidget.vue';
 import BaseAlert from '@/Components/ui/BaseAlert.vue';
@@ -13,6 +13,7 @@ const props = defineProps({
     services: { type: Array, required: true },
     branches: { type: Array, default: () => [] },
     customer: { type: Object, required: true },
+    prefill: { type: Object, default: () => ({}) },
     orderNumber: { type: String, default: null },
 });
 
@@ -50,13 +51,23 @@ function serviceKey(service) {
     return service.id !== null && service.id !== undefined ? `id:${service.id}` : `key:${service.key}`;
 }
 
-function createShoe(index) {
+function createShoe(index, initial = {}) {
     return {
-        label_sepatu: `Sepatu ${index}`,
-        warna: '',
-        catatan: '',
-        selected_keys: [],
+        label_sepatu: initial.label_sepatu || `Sepatu ${index}`,
+        warna: initial.warna || '',
+        catatan: initial.catatan || '',
+        selected_keys: initial.selected_keys ?? [],
     };
+}
+
+function resolveInitialSelectedKeys() {
+    const target = (props.prefill?.treatment || '').trim().toLowerCase();
+    if (!target) return [];
+
+    const matched = props.services.find((s) => s.nama.toLowerCase() === target)
+        ?? props.services.find((s) => s.nama.toLowerCase().includes(target) || s.nama.toLowerCase().includes('reparasi'));
+
+    return matched ? [serviceKey(matched)] : [];
 }
 
 const defaultBranch = props.branches.find((b) => !b.is_pusat) ?? props.branches[0] ?? null;
@@ -68,7 +79,14 @@ const form = useForm({
     branch_id: defaultBranch ? String(defaultBranch.id) : '',
     metode_serah_terima: '',
     catatan: '',
-    sepatu: [createShoe(1)],
+    sepatu: [
+        createShoe(1, {
+            label_sepatu: props.prefill?.label_sepatu,
+            warna: props.prefill?.warna,
+            catatan: props.prefill?.catatan,
+            selected_keys: resolveInitialSelectedKeys(),
+        }),
+    ],
 });
 
 const serviceByKey = computed(() =>
@@ -181,7 +199,22 @@ function submit() {
         <Navbar />
 
         <main class="mx-auto max-w-2xl px-6 pb-16 pt-36">
-            <h1 class="mb-6 text-3xl font-bold text-red-800">Pesan layanan</h1>
+            <h1 class="mb-4 text-3xl font-bold text-red-800">Pesan layanan</h1>
+
+            <div class="mb-6 flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <p class="text-sm font-bold text-red-900">Ingin ganti sole (Swap Sole)?</p>
+                    <p class="text-xs text-red-800/80">
+                        Coba simulasi model &amp; warna sole baru terlebih dahulu sebelum mengirim pesanan.
+                    </p>
+                </div>
+                <Link
+                    :href="route('swapsole.preview')"
+                    class="inline-flex shrink-0 items-center justify-center rounded-xl bg-red-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-800"
+                >
+                    Buka Preview Swap Sole
+                </Link>
+            </div>
 
             <BaseAlert v-if="orderNumber" variant="success" class="mb-6">
                 <p>Pesanan berhasil dibuat.</p>
@@ -306,6 +339,19 @@ function submit() {
                                     type="text"
                                     maxlength="50"
                                     placeholder="Contoh: Putih"
+                                    class="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
+                                />
+                            </label>
+                        </div>
+
+                        <div class="mt-3">
+                            <label class="block text-xs font-semibold text-slate-700">
+                                <span>Catatan khusus sepatu / spesifikasi sole (opsional)</span>
+                                <input
+                                    v-model="shoe.catatan"
+                                    type="text"
+                                    maxlength="500"
+                                    placeholder="Contoh: Ganti Cup Sole Putih + Gum, jahit keliling"
                                     class="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
                                 />
                             </label>

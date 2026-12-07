@@ -65,6 +65,12 @@ class OnlineOrderController extends Controller
                 'address' => $user->alamat,
                 'phone' => $user->customer?->no_telepon,
             ],
+            'prefill' => [
+                'label_sepatu' => Str::limit((string) $request->query('label_sepatu', ''), 100, ''),
+                'warna' => Str::limit((string) $request->query('warna', ''), 50, ''),
+                'catatan' => Str::limit((string) $request->query('catatan', ''), 500, ''),
+                'treatment' => Str::limit((string) $request->query('treatment', ''), 60, ''),
+            ],
             'orderNumber' => $request->session()->get('order_number'),
         ]);
     }
