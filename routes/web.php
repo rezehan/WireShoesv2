@@ -4,6 +4,7 @@ use App\Http\Controllers\ChatbotController;
 use App\Http\Controllers\CustomerOrderController;
 use App\Http\Controllers\OnlineOrderController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\SwapSolePreviewController;
 use App\Http\Controllers\Staff\CourierController;
 use App\Http\Controllers\Staff\CustomerController;
 use App\Http\Controllers\Staff\OrderController;
@@ -23,6 +24,9 @@ Route::get('/', function () {
         'canRegister' => Route::has('register'),
     ]);
 });
+
+Route::get('/preview-swapsole', [SwapSolePreviewController::class, 'index'])
+    ->name('swapsole.preview');
 
 Route::post('/chatbot', [ChatbotController::class, 'reply'])
     ->middleware('throttle:20,1,chatbot')

@@ -75,6 +75,13 @@ onUnmounted(() => {
                         </li>
 
                         <li v-if="user.role === 'pelanggan'">
+                            <Link :href="route('swapsole.preview')" class="transition hover:text-red-700"
+                                :class="{ 'text-red-700': route().current('swapsole.preview') }">
+                                Preview Sole
+                            </Link>
+                        </li>
+
+                        <li v-if="user.role === 'pelanggan'">
                             <Link :href="route('services.index')" class="transition hover:text-red-700"
                                 :class="{ 'text-red-700': route().current('services.*') }">
                                 Layanan
@@ -104,6 +111,12 @@ onUnmounted(() => {
                     </ul>
 
                     <ul v-else class="hidden items-center gap-4 text-sm font-semibold text-slate-500 sm:flex">
+                        <li>
+                            <Link :href="route('swapsole.preview')" class="transition hover:text-red-700"
+                                :class="{ 'text-red-700': route().current('swapsole.preview') }">
+                                Preview Sole
+                            </Link>
+                        </li>
                         <li>
                             <Link :href="route('login')" class="transition hover:text-red-700"
                                 :class="{ 'text-red-700': route().current('login') }">
@@ -212,6 +225,17 @@ onUnmounted(() => {
 
                             <li v-if="user.role === 'pelanggan'">
                                 <Link
+                                    :href="route('swapsole.preview')"
+                                    class="block rounded-xl px-3 py-2.5 transition"
+                                    :class="route().current('swapsole.preview') ? 'bg-red-50 text-red-700' : 'text-slate-600 hover:bg-slate-50 hover:text-red-700'"
+                                    @click="closeMenu"
+                                >
+                                    Preview Sole
+                                </Link>
+                            </li>
+
+                            <li v-if="user.role === 'pelanggan'">
+                                <Link
                                     :href="route('services.index')"
                                     class="block rounded-xl px-3 py-2.5 transition"
                                     :class="route().current('services.*') ? 'bg-red-50 text-red-700' : 'text-slate-600 hover:bg-slate-50 hover:text-red-700'"
@@ -266,6 +290,16 @@ onUnmounted(() => {
                                 @click="closeMenu"
                             >
                                 Beranda
+                            </Link>
+                        </li>
+                        <li>
+                            <Link
+                                :href="route('swapsole.preview')"
+                                class="block rounded-xl px-3 py-2.5 transition"
+                                :class="route().current('swapsole.preview') ? 'bg-red-50 text-red-700' : 'text-slate-600 hover:bg-slate-50 hover:text-red-700'"
+                                @click="closeMenu"
+                            >
+                                Preview Sole
                             </Link>
                         </li>
                         <li>
