@@ -4,7 +4,7 @@ const features = [
         key: 'hours',
         title: 'Jam Operasional',
         description:
-            'Buka setiap hari pukul 09.00–20.00 WITA, siap melayani pemesanan online maupun datang langsung ke toko.',
+            'Buka setiap hari pukul 08.00–22.00 WITA, siap melayani pemesanan online maupun datang langsung ke toko.',
     },
     {
         key: 'handover',

@@ -42,7 +42,7 @@ const page = usePage();
                         <ul class="space-y-3 text-slate-500">
                             <li><a href="mailto:halo@wireshoes.id"
                                     class="transition hover:text-red-700">halo@wireshoes.id</a></li>
-                            <li>Buka setiap hari, 09.00–20.00 WITA</li>
+                            <li>Buka setiap hari, 08.00–22.00 WITA</li>
                             <li><Link :href="page.props.auth.user ? (page.props.auth.user.role === 'pelanggan' ? route('services.index') : route('dashboard')) : route('register')"
                                     class="transition hover:text-red-700">Pesan Layanan Online</Link></li>
                         </ul>
