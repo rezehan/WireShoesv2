@@ -7,6 +7,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Staff\CourierController;
 use App\Http\Controllers\Staff\CustomerController;
 use App\Http\Controllers\Staff\OrderController;
+use App\Http\Controllers\Staff\OrderWorkflowController;
 use App\Http\Controllers\Staff\ReportController;
 use App\Http\Controllers\Staff\ServiceController;
 use App\Http\Controllers\Staff\SummaryController;
@@ -37,14 +38,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/staf/layanan', [ServiceController::class, 'index'])->name('staff.layanan');
     Route::get('/tim', [TeamController::class, 'index'])->name('staff.tim');
     Route::get('/laporan', [ReportController::class, 'index'])->name('staff.laporan');
-    Route::get('/laporan/pesanan/export', [ReportController::class, 'exportPesanan'])
-        ->name('staff.laporan.pesanan.export');
-
+    Route::get('/laporan/pesanan/export', [ReportController::class, 'exportPesanan'])->name('staff.laporan.pesanan.export');
     Route::post('/dashboard/pesanan', [OrderController::class, 'update'])->name('staff.pesanan.update');
     Route::post('/dashboard/pesanan-toko', [OrderController::class, 'storeToko'])->name('staff.pesanan-toko.store');
-    Route::post('/dashboard/pesanan/item-status', [OrderController::class, 'updateItemStatus'])->name('staff.pesanan.item.update');
-    Route::post('/dashboard/pesanan/posisi', [OrderController::class, 'updatePosition'])->name('staff.pesanan.posisi');
-    Route::post('/dashboard/pesanan/retur', [OrderController::class, 'returnToCenter'])->name('staff.pesanan.retur');
+    Route::post('/dashboard/pesanan/item-status', [OrderWorkflowController::class, 'updateItemStatus'])->name('staff.pesanan.item.update');
+    Route::post('/dashboard/pesanan/posisi', [OrderWorkflowController::class, 'updatePosition'])->name('staff.pesanan.posisi');
+    Route::post('/dashboard/pesanan/retur', [OrderWorkflowController::class, 'returnToCenter'])->name('staff.pesanan.retur');
     Route::post('/dashboard/terbit', [VoucherController::class, 'issue'])->name('staff.voucher.issue');
     Route::post('/dashboard/pakai', [VoucherController::class, 'redeem'])->name('staff.voucher.redeem');
     Route::post('/dashboard/layanan', [ServiceController::class, 'store'])->name('staff.layanan.store');

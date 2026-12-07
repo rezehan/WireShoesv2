@@ -328,25 +328,6 @@ abstract class StaffController extends Controller
         };
     }
 
-    protected function pastikanSemuaTreatmentSelesai(Order $order, string $field = 'posisi_barang'): void
-    {
-        $order->loadMissing(['items.service', 'items.shoe']);
-
-        $this->pastikan(
-            $order->items->isNotEmpty(),
-            $field,
-            'Pesanan ini belum memiliki treatment untuk diperiksa.',
-        );
-
-        $belum = $order->unfinishedItems();
-
-        if ($belum->isNotEmpty()) {
-            throw ValidationException::withMessages([
-                $field => 'Tidak dapat melanjutkan karena masih ada treatment yang belum selesai: '.$order->unfinishedItemsSummary().'.',
-            ]);
-        }
-    }
-
     /**
      * @return array<int, array<string, mixed>>
      */
