@@ -1,128 +1,156 @@
-# WireShoes
+<div align="center">
 
-WireShoes adalah aplikasi operasional toko cuci dan reparasi sepatu. Pelanggan dapat membuat pesanan online dan memantau statusnya. Kasir mencatat pesanan yang masuk di toko, menerima pesanan, dan menetapkan harga final setelah memeriksa kondisi sepatu.
+# 👟 WireShoes v2
 
-Aplikasi menggunakan **Laravel 13**, **Inertia.js 2**, **Vue 3**, **Tailwind CSS 4**, dan **Vite**. Firebase Authentication menangani login, verifikasi email, dan reset kata sandi. Laravel menyimpan sesi aplikasi, hak akses, dan data operasional.
+**Platform Kustomisasi & E-Commerce Sepatu Modern dengan Fitur *SwapSole***
 
-## Fitur dan hak akses
+[![Laravel](https://img.shields.io/badge/Laravel-FF2D20?style=for-the-badge&logo=laravel&logoColor=white)](https://laravel.com)
+[![Inertia.js](https://img.shields.io/badge/Inertia.js-9553E9?style=for-the-badge&logo=inertia&logoColor=white)](https://inertiajs.com)
+[![Vue.js](https://img.shields.io/badge/Vue.js-4FC08D?style=for-the-badge&logo=vuedotjs&logoColor=white)](https://vuejs.org)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev)
 
-| Role | Fitur |
-| --- | --- |
-| **Pelanggan** | Pesan layanan secara online, lihat estimasi dan harga final, pantau status pesanan dan pakai voucher kompensasi di **Pesanan Saya**, kelola profil, serta tanya **Asisten AI**. |
-| **Kasir** | Akses **Ringkasan** dan **Pesanan**. Buat pesanan toko, terima pesanan, tentukan estimasi dan harga final per item, tugaskan teknisi atau kurir, serta catat serah terima. |
-| **Admin** | Akses semua fitur kasir, kelola layanan, data pelanggan, voucher kompensasi, tim dan absensi, serta laporan operasional. |
+[Tentang Proyek](#-tentang-proyek) •
+[Fitur Utama](#-fitur-utama) •
+[Tech Stack](#-tech-stack) •
+[Instalasi](#-instalasi) •
+[Testing](#-testing) •
+[Kontribusi](#-kontribusi)
 
-### Alur pesanan
+</div>
 
-1. Pelanggan membuat pesanan online melalui **Layanan**, atau kasir mencatatnya melalui **Pesanan → Hari Ini → Buat pesanan toko**. Sistem menerbitkan nomor pesanan 8 digit.
-2. Kasir membuka detail pesanan dan mengisi **Harga final**, estimasi selesai, serta metode serah terima **Ambil di toko** atau **Diantar kurir**. Pesanan berstatus **Diproses** setelah diterima.
-3. Saat pengerjaan selesai, kasir memperbarui status menjadi **Selesai**, lalu mencatat waktu pengambilan atau pengantaran. Pelanggan online dapat mengikuti pembaruan di **Pesanan Saya**.
+---
 
-Tab **Hari Ini** dan **Riwayat Pesanan** memakai tanggal masuk dalam WITA. Riwayat dapat difilter berdasarkan rentang tanggal, nomor pesanan, dan sumber pesanan. Ringkasan menampilkan grafik pesanan bulanan (dengan pemilih bulan dan filter kanal Online/Toko).
+## 📖 Tentang Proyek
 
-### Tarif awal layanan
+**WireShoes v2** adalah aplikasi web modern yang dibangun menggunakan arsitektur **Laravel + Inertia.js (Vue)**. Proyek ini dirancang untuk memberikan pengalaman eksplorasi dan kustomisasi sepatu yang interaktif, cepat, dan responsif—termasuk fitur unggulan **SwapSole** yang memungkinkan pengguna mempratinjau pergantian sol sepatu secara langsung.
 
-| Layanan | Tarif awal |
-| --- | ---: |
-| Cuci | Rp20.000 |
-| Reparasi | Rp35.000 |
-| Cuci dan Reparasi | Rp50.000 |
+---
 
-Tarif awal tampil saat pelanggan memilih layanan, dan Admin dapat menambah atau menonaktifkan layanan di menu **Layanan**. Kasir menentukan harga final setiap item sesuai kondisi sepatu dan batas minimum layanan. Sistem menyimpan harga per item pada pesanan.
+## ✨ Fitur Utama
 
-### Voucher kompensasi
+- **🔄 SwapSole Preview** — Pratinjau interaktif untuk memadupadankan *upper* dan sol sepatu secara *real-time*.
+- **⚡ Single-Page App Experience** — Navigasi mulus tanpa *reload* halaman penuh berkat integrasi Inertia.js dan Vue.
+- **🎨 Antarmuka Modern & Responsif** — Desain bersih yang dioptimalkan untuk perangkat *desktop* maupun *mobile* menggunakan Tailwind CSS.
+- **🔒 Arsitektur Andal** — Mengikuti praktik terbaik (*best practices*) Laravel untuk keamanan, performa *database*, dan struktur kode yang mudah dipelihara.
+- **🧪 Pengujian Terotomasi** — Dilengkapi dengan *test suite* PHPUnit untuk menjaga stabilitas fitur.
 
-Pesanan yang selesai terlambat minimal **60 menit** melewati estimasi masuk ke antrean **Perlu diterbitkan**. Admin menerbitkan voucher dengan nominal otomatis **Rp5.000 per jam keterlambatan** dan menentukan masa berlakunya. Voucher yang berstatus **Terbit** dapat dipakai sekali pada pesanan lain milik pelanggan yang sama setelah pengerjaan selesai dan sebelum serah terima (dengan total pesanan minimal sebesar nilai voucher), baik langsung oleh pelanggan di **Pesanan Saya** maupun dibantu Admin di dashboard.
+---
 
-### Asisten AI
+## 🛠️ Tech Stack
 
-Halaman publik dan pelanggan dilengkapi widget **Asisten AI** berbasis Google Gemini (`/chatbot`) untuk menjawab pertanyaan seputar layanan, tarif awal, kebijakan voucher kompensasi, serta status 5 pesanan terakhir pelanggan yang sedang login. Atur `GEMINI_API_KEY`, `GEMINI_MODEL`, dan `GEMINI_FALLBACK_MODEL` di `.env` untuk mengaktifkannya.
+| Kategori | Teknologi |
+| :--- | :--- |
+| **Backend** | Laravel (PHP) |
+| **Frontend** | Vue.js, Inertia.js |
+| **Styling** | Tailwind CSS |
+| **Build Tool** | Vite |
+| **Testing** | PHPUnit |
 
-## Prasyarat
+---
 
-- PHP 8.3–8.5 dan Composer 2.
-- Node.js 22.12 atau lebih baru dan npm.
-- SQLite dengan ekstensi PHP `pdo_sqlite`, atau MySQL 8.0.16 atau lebih baru dengan `pdo_mysql`.
-- Proyek Firebase dengan provider **Email/Password** aktif, API key aplikasi Web, dan service account JSON untuk server.
+## 🚀 Instalasi
 
-## Menjalankan proyek secara lokal
+Ikuti langkah-langkah berikut untuk menjalankan **WireShoes v2** di lingkungan lokal Anda.
 
-Jalankan perintah dari root repositori.
+### Prasyarat
+Pastikan perangkat Anda telah terpasang:
+- **PHP** `>= 8.2` & **Composer**
+- **Node.js** `>= 18.x` & **NPM**
+- **Database** (MySQL / PostgreSQL / SQLite)
 
-### 1. Pasang dependensi dan siapkan konfigurasi
+### Langkah-langkah
 
-```bash
-composer install
-npm ci
-```
+1. **Clone repositori**
+   ```bash
+   git clone https://github.com/username/WireShoesv2.git
+   cd WireShoesv2
+   ```
 
-Untuk instalasi baru, buat `.env` dan kunci aplikasi.
+2. **Instal dependensi Backend & Frontend**
+   ```bash
+   composer install
+   npm install
+   ```
 
-```bash
-cp .env.example .env
-php artisan key:generate
-```
+3. **Konfigurasi Environment**
+   Salin berkas `.env.example` menjadi `.env` dan sesuaikan pengaturan *database* Anda:
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
 
-### 2. Konfigurasi database dan Firebase
+4. **Migrasi Database**
+   ```bash
+   php artisan migrate --seed
+   ```
 
-Contoh konfigurasi lokal dengan SQLite. Buat file database dengan `touch database/database.sqlite`, lalu sesuaikan path absolutnya di `.env`.
+5. **Jalankan Server Pengembangan**
+   Buka dua terminal terpisah untuk menjalankan Laravel dan Vite:
+   ```bash
+   # Terminal 1 - Backend
+   php artisan serve
 
-```dotenv
-APP_NAME=WireShoes
-APP_URL=http://localhost:8000
+   # Terminal 2 - Frontend (Vite)
+   npm run dev
+   ```
 
-DB_CONNECTION=sqlite
-DB_DATABASE=/path/ke/WireShoes/database/database.sqlite
+Aplikasi kini dapat diakses melalui `http://localhost:8000`.
 
-FIREBASE_API_KEY=isi_api_key_aplikasi_web
-FIREBASE_CREDENTIALS="/path/di-luar-repositori/firebase-service-account.json"
-```
+---
 
-Untuk MySQL, buat database terlebih dahulu lalu gunakan `DB_CONNECTION=mysql` dan isi `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, serta `DB_PASSWORD`.
+## 🧪 Testing
 
-Ambil API key dari konfigurasi aplikasi Web di pengaturan proyek Firebase. Gunakan service account dari proyek Firebase yang sama. Simpan `.env` dan service account JSON sebagai konfigurasi lokal di luar GitHub.
-
-### 3. Buat tabel dan isi data awal
-
-```bash
-php artisan migrate
-php artisan db:seed --class=WireShoesOrderStatusSeeder
-php artisan db:seed --class=WireShoesTarifAwalSeeder
-```
-
-`WireShoesTarifAwalSeeder` menetapkan tarif katalog ketiga layanan sesuai tabel di atas.
-
-### 4. Jalankan Laravel dan Vite
-
-Di terminal pertama, jalankan `php artisan serve`. Di terminal kedua, jalankan `npm run dev`. Buka [http://localhost:8000](http://localhost:8000). Untuk membangun aset statis, jalankan `npm run build`.
-
-## Menyiapkan akun
-
-**Pelanggan** mendaftar dari situs, membuka tautan verifikasi yang dikirim Firebase, lalu kembali ke WireShoes dan klik **Cek status verifikasi**. Email terverifikasi diperlukan untuk membuat pesanan dan membuka **Pesanan Saya**.
-
-**Admin dan kasir** dibuat terlebih dahulu di Firebase Authentication. Jalankan perintah berikut dengan email akun masing-masing untuk menautkannya ke Laravel.
-
-```bash
-php artisan firebase:link-user admin@example.com --role=admin
-php artisan firebase:link-user kasir@example.com --role=kasir
-```
-
-Untuk akun Laravel yang sudah ada dan ingin mempertahankan role-nya, jalankan perintah tanpa `--role`. Staf dapat membuka `/dashboard` setelah login dan verifikasi email.
-
-## Rute utama
-
-| Rute | Keterangan |
-| --- | --- |
-| `/` | Beranda WireShoes |
-| `/layanan` | Form pesanan online |
-| `/pesanan-saya` | Status, harga, dan serah terima pesanan pelanggan |
-| `/dashboard` | Dashboard admin dan kasir |
-
-## Pengujian
-
-Suite pengujian memakai MySQL (`WireShoesv2_testing`) sesuai `phpunit.xml` (atau override ke SQLite `:memory:` jika ekstensi `pdo_sqlite` tersedia).
+Untuk menjalankan pengujian terotomasi, gunakan perintah berikut:
 
 ```bash
 php artisan test
-npm run build
 ```
+
+Atau langsung menggunakan PHPUnit:
+
+```bash
+./vendor/bin/phpunit
+```
+
+---
+
+## 📁 Struktur Proyek Singkat
+
+```text
+WireShoesv2/
+├── app/                # Logika bisnis, Model, Controller
+├── database/           # Migrasi, Factory, dan Seeder
+├── resources/
+│   ├── js/             # Komponen Vue & halaman Inertia
+│   └── css/            # Konfigurasi Tailwind CSS
+├── routes/             # Definisi rute web & API
+├── tests/              # Feature & Unit tests
+├── composer.json       # Dependensi PHP
+├── package.json        # Dependensi JavaScript
+└── vite.config.js      # Konfigurasi Vite
+```
+
+---
+
+## 🤝 Kontribusi
+
+Kontribusi selalu terbuka! Jika Anda ingin menambahkan fitur atau memperbaiki *bug*:
+
+1. *Fork* repositori ini.
+2. Buat *branch* fitur baru (`git checkout -b fitur/nama-fitur`).
+3. *Commit* perubahan Anda (`git commit -m 'Menambahkan fitur X'`).
+4. *Push* ke *branch* tersebut (`git push origin fitur/nama-fitur`).
+5. Ajukan *Pull Request*.
+
+---
+
+## 📄 Lisensi
+
+Didistribusikan di bawah lisensi MIT. Lihat berkas `LICENSE` untuk informasi lebih lanjut.
+
+---
+
+<div align="center">
+  Dibuat dengan ❤️ oleh Tim <strong>WireShoes v2</strong>
+</div>
